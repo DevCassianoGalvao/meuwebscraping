@@ -1,15 +1,10 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#07060B">
-    <meta name="robots" content="noindex, nofollow">
-    <title><?= e($titulo ?? 'Meu Web Scraping') ?></title>
-    <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
+    <?php require __DIR__ . '/../partials/head.php'; ?>
 </head>
-<body class="guest">
-<main class="guest-main">
+<body>
+<main class="grid min-h-dvh place-items-center p-4">
     <?= $content ?>
 </main>
 </body>

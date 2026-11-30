@@ -22,6 +22,15 @@ final class UserRepository
         return $row === false ? null : $row;
     }
 
+    public function emailById(int $id): ?string
+    {
+        $stmt = $this->pdo->prepare('SELECT email FROM users WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $email = $stmt->fetchColumn();
+
+        return $email === false ? null : $email;
+    }
+
     public function count(): int
     {
         return (int) $this->pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();

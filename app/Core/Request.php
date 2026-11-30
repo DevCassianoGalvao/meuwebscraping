@@ -36,7 +36,13 @@ final class Request
             $base = '';
         }
 
-        return new self($method, Router::normalize($uri), $base, $_GET, $_POST, $_SERVER);
+        $body = $_POST;
+        if (str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) {
+            $decoded = json_decode((string) file_get_contents('php://input', false, null, 0, 1_048_576), true);
+            $body = is_array($decoded) ? $decoded : [];
+        }
+
+        return new self($method, Router::normalize($uri), $base, $_GET, $body, $_SERVER);
     }
 
     public function input(string $key, mixed $default = null): mixed
@@ -47,6 +53,24 @@ final class Request
     public function query(string $key, mixed $default = null): mixed
     {
         return $this->query[$key] ?? $default;
+    }
+
+    /** @return array<string,mixed> */
+    public function all(): array
+    {
+        return $this->body;
+    }
+
+    public function wantsJson(): bool
+    {
+        return str_contains((string) $this->header('Accept'), 'application/json');
+    }
+
+    public function host(): string
+    {
+        $host = (string) ($this->server['HTTP_HOST'] ?? 'localhost');
+
+        return preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host) ? $host : 'localhost';
     }
 
     public function header(string $name): ?string

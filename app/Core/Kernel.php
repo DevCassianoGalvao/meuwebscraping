@@ -17,8 +17,12 @@ final class Kernel
     ) {
     }
 
+    private bool $json = false;
+
     public function handle(Request $request): Response
     {
+        $this->json = $request->wantsJson();
+
         try {
             $match = $this->router->match($request->method, $request->path);
 
@@ -44,7 +48,9 @@ final class Kernel
 
             $middleware = $options['middleware'] ?? [];
             if (in_array('auth', $middleware, true) && !Auth::check()) {
-                return Response::redirect('/login');
+                return $this->json
+                    ? $this->error(401, 'Sua sessão terminou. Entre de novo.')
+                    : Response::redirect('/login');
             }
             if (in_array('guest', $middleware, true) && Auth::check()) {
                 return Response::redirect('/');
@@ -66,6 +72,10 @@ final class Kernel
 
     private function error(int $status, string $message): Response
     {
+        if ($this->json) {
+            return Response::json(['erro' => $message], $status);
+        }
+
         $html = View::render('erro', ['status' => $status, 'mensagem' => $message], 'layouts/guest');
 
         return Response::html($html, $status);

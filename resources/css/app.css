@@ -1,0 +1,6 @@
+@import "tailwindcss" source(none);
+@source "../../app/Views";
+@source "../../public/assets/js/app.js";
+@source "../../public/assets/js/configuracoes.js";
+@source "../../public/assets/js/primeiro-acesso.js";
+@import "./theme.css";

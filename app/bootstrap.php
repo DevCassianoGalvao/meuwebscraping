@@ -2,17 +2,39 @@
 
 declare(strict_types=1);
 
+use App\Ai\AnthropicConnectionTest;
 use App\Core\Auth;
 use App\Core\Container;
 use App\Core\Database;
 use App\Core\Env;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CampaignRepository;
 use App\Repositories\LoginAttemptRepository;
+use App\Repositories\McpTokenRepository;
+use App\Repositories\PdoAuditLogRepository;
+use App\Repositories\PdoMcpTokenRepository;
 use App\Repositories\PdoSettingsRepository;
+use App\Repositories\PdoSuppressionRepository;
+use App\Repositories\PlaybookRepository;
 use App\Repositories\SettingsRepository;
+use App\Repositories\SuppressionRepository;
 use App\Repositories\UserRepository;
+use App\Services\Campaigns;
+use App\Services\Connection\McpStatusTest;
+use App\Services\Connection\ProfilePreviewTest;
+use App\Services\Connection\SmtpConnectionTest;
 use App\Services\Crypto;
 use App\Services\LoginThrottle;
+use App\Services\Mail\PhpMailerTransport;
+use App\Services\McpTokens;
+use App\Services\Playbooks;
 use App\Services\Settings;
+use App\Services\SettingsCards;
+use App\Services\Suppression;
+use App\Sources\ApifyConnectionTest;
+use App\Sources\MetaConnectionTest;
+use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 
 define('BASE_PATH', dirname(__DIR__));
 
@@ -46,5 +68,31 @@ $c->set(LoginThrottle::class, static fn (Container $c) => new LoginThrottle(
     $config['login_max_falhas'],
     $config['login_janela_minutos'],
 ));
+
+$c->set(AuditLogRepository::class, static fn (Container $c) => new PdoAuditLogRepository($c->get(PDO::class)));
+$c->set(McpTokenRepository::class, static fn (Container $c) => new PdoMcpTokenRepository($c->get(PDO::class)));
+$c->set(SuppressionRepository::class, static fn (Container $c) => new PdoSuppressionRepository($c->get(PDO::class)));
+
+$c->set(McpTokens::class, static fn (Container $c) => new McpTokens($c->get(McpTokenRepository::class), $c->get(AuditLogRepository::class)));
+$c->set(Suppression::class, static fn (Container $c) => new Suppression($c->get(SuppressionRepository::class), $c->get(AuditLogRepository::class)));
+$c->set(Playbooks::class, static fn (Container $c) => new Playbooks(new PlaybookRepository($c->get(PDO::class)), $c->get(AuditLogRepository::class)));
+$c->set(Campaigns::class, static fn (Container $c) => new Campaigns(new CampaignRepository($c->get(PDO::class)), $c->get(AuditLogRepository::class)));
+$c->set(SettingsCards::class, static fn (Container $c) => new SettingsCards(
+    $c->get(Settings::class),
+    $c->get(AuditLogRepository::class),
+    $c->get(McpTokens::class),
+    require BASE_PATH . '/config/settings.php',
+));
+
+// Chamadas feitas por uma tela têm tempo curto; erros HTTP são tratados por quem chama.
+$c->set(ClientInterface::class, static fn () => new Client(['timeout' => 25, 'connect_timeout' => 8, 'http_errors' => false]));
+
+// Um teste de conexão por cartão de Configurações.
+$c->set('teste.ia', static fn (Container $c) => new AnthropicConnectionTest($c->get(ClientInterface::class), $c->get(SettingsCards::class)));
+$c->set('teste.coleta', static fn (Container $c) => new ApifyConnectionTest($c->get(ClientInterface::class), $c->get(SettingsCards::class)));
+$c->set('teste.instagram', static fn (Container $c) => new MetaConnectionTest($c->get(ClientInterface::class), $c->get(SettingsCards::class)));
+$c->set('teste.email', static fn (Container $c) => new SmtpConnectionTest(new PhpMailerTransport(), $c->get(SettingsCards::class)));
+$c->set('teste.perfil', static fn (Container $c) => new ProfilePreviewTest($c->get(SettingsCards::class)));
+$c->set('teste.mcp', static fn (Container $c) => new McpStatusTest($c->get(McpTokens::class), $c->get(AuditLogRepository::class)));
 
 return $c;

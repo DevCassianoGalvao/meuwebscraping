@@ -42,8 +42,9 @@ final class Response
             'X-Frame-Options' => 'DENY',
             'Referrer-Policy' => 'same-origin',
             'Cache-Control' => 'no-store',
-            // Alpine.js (protótipo/telas) vai exigir ajuste do script-src.
-            'Content-Security-Policy' => "default-src 'self'; img-src 'self' data:; "
+            // 'unsafe-eval' é exigência do Alpine.js; nenhum script inline é permitido.
+            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-eval'; "
+                . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                 . "frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
         ];
 

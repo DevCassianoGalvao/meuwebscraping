@@ -19,11 +19,19 @@ Abra http://localhost:8088 e entre com o usuário criado. Para ver os erros na t
 - Cron (manual, igual à hospedagem): `docker compose exec app php cron/worker.php`
 - MySQL no host: porta 3307, usuário e senha do `.env`
 
+## Primeiro acesso e Configurações
+
+No primeiro login, um assistente de quatro passos pede a chave da Anthropic, o token da Apify, o SMTP e a primeira campanha. Todos podem ser pulados e preenchidos depois em **Configurações**.
+
+Cole as chaves só na tela do sistema. Em cada cartão, **Testar** salva e testa na hora: o de IA faz uma chamada paga de frações de centavo, o de e-mail envia uma mensagem apenas para o seu usuário.
+
+## CSS
+
+Depois de mudar classes em `app/Views`, `public/assets/js` ou no protótipo, rode `sh bin/tailwind.sh` (ou `--watch` para o app). O tema comum está em `resources/css/theme.css` e o CSS compilado vai no repositório.
+
 ## Protótipo visual
 
 Abra `prototype/index.html` no navegador (não precisa de servidor). Os dados são fictícios e nada é enviado.
-
-Depois de editar classes no HTML ou JS, recompile o CSS com `sh bin/tailwind.sh` (ou `--watch`). O script baixa o Tailwind standalone para `tools/` na primeira vez; o `prototype/assets/app.css` compilado vai no repositório.
 
 ## Hospedagem
 

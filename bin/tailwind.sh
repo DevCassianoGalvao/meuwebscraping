@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Compila o CSS com o Tailwind standalone (sem Node). O CSS final vai no repositório.
-#   sh bin/tailwind.sh           compila uma vez
-#   sh bin/tailwind.sh --watch   recompila enquanto você edita
+#   sh bin/tailwind.sh           compila o app e o protótipo
+#   sh bin/tailwind.sh --watch   recompila o CSS do app enquanto você edita
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -23,4 +23,5 @@ if [ ! -f "$BIN" ]; then
   chmod +x "$BIN"
 fi
 
-"$BIN" -i prototype/src/input.css -o prototype/assets/app.css --minify "$@"
+"$BIN" -i resources/css/app.css -o public/assets/css/app.css --minify "$@"
+[ "$#" -gt 0 ] || "$BIN" -i prototype/src/input.css -o prototype/assets/app.css --minify

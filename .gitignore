@@ -13,3 +13,6 @@
 .DS_Store
 Thumbs.db
 .idea/
+
+# Binários de desenvolvimento (baixados por bin/tailwind.sh)
+/tools/

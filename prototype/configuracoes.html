@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07060B">
+  <title>Configurações · Meu Web Scraping (protótipo)</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/app.css">
+  <script defer src="assets/icons.js"></script>
+  <script defer src="assets/dados.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/configuracoes.js"></script>
+  <script defer src="assets/alpine.min.js"></script>
+</head>
+<body class="md:pl-60" data-page="configuracoes" x-data="configuracoes" x-cloak
+      :class="playbook && 'overflow-hidden'"
+      @keydown.window.escape="playbook = null">
+<nav id="nav" aria-label="Menu principal"></nav>
+
+<main class="mx-auto max-w-4xl px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-12">
+  <header>
+    <h1 class="text-2xl font-semibold">Configurações</h1>
+    <p class="text-muted">O que você salvar vale já no próximo job.</p>
+  </header>
+
+  <div class="mt-5 flex border-b border-line" role="tablist">
+    <template x-for="a in [['geral','Geral'],['playbooks','Playbooks'],['supressao','Supressão']]" :key="a[0]">
+      <button type="button" role="tab" class="tab" :class="aba === a[0] && 'tab-active'" :aria-selected="aba === a[0]" x-text="a[1]" @click="ir(a[0])"></button>
+    </template>
+  </div>
+
+  <!-- GERAL: seis cartões -->
+  <div x-show="aba === 'geral'" class="mt-5 space-y-3">
+    <template x-for="c in cartoes" :key="c.id">
+      <section class="card">
+        <h2>
+          <button type="button" class="flex w-full items-center gap-3 rounded-xl p-4 text-left" :aria-expanded="abertoCartao === c.id" @click="abertoCartao = abertoCartao === c.id ? null : c.id">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-light"><i x-icon="c.icone" class="text-lg"></i></span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold" x-text="c.nome"></span>
+              <span class="block truncate text-[13px] text-muted" x-text="c.resumo"></span>
+            </span>
+            <span class="badge" :class="status[c.status][1]"><i x-icon="status[c.status][2]"></i><span class="hidden sm:inline" x-text="status[c.status][0]"></span><span class="sr-only sm:hidden" x-text="status[c.status][0]"></span></span>
+            <i x-icon="abertoCartao === c.id ? 'chevron-down' : 'chevron-right'" class="text-muted"></i>
+          </button>
+        </h2>
+
+        <form x-show="abertoCartao === c.id" x-transition.opacity class="border-t border-line p-4" @submit.prevent="salvar(c)">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <template x-for="f in c.campos" :key="f.k">
+              <div :class="f.largo && 'sm:col-span-2'">
+                <!-- segredo: depois de salvo aparece mascarado -->
+                <template x-if="f.tipo === 'segredo'">
+                  <div class="label"><span x-text="f.rotulo"></span>
+                    <div class="flex gap-2" x-show="f.mascara && !f.trocando">
+                      <output class="input flex items-center font-mono tracking-wider text-muted" x-text="f.mascara"></output>
+                      <button type="button" class="btn btn-ghost" @click="f.trocando = true">Trocar</button>
+                    </div>
+                    <div class="flex gap-2" x-show="!f.mascara || f.trocando">
+                      <input type="password" class="input" autocomplete="off" placeholder="Cole a chave" :aria-label="f.rotulo" x-model="f.valor">
+                      <button type="button" class="btn btn-quiet" x-show="f.trocando" @click="f.trocando = false; f.valor = ''">Cancelar</button>
+                    </div>
+                  </div>
+                </template>
+                <template x-if="f.tipo === 'texto' || f.tipo === 'number' || f.tipo === 'time' || f.tipo === 'date' || f.tipo === 'email'">
+                  <label class="label"><span x-text="f.rotulo"></span><input class="input" :type="f.tipo === 'texto' ? 'text' : f.tipo" :step="f.passo" x-model="f.valor"></label>
+                </template>
+                <template x-if="f.tipo === 'area'">
+                  <label class="label"><span x-text="f.rotulo"></span><textarea class="input min-h-24" x-model="f.valor"></textarea></label>
+                </template>
+                <template x-if="f.tipo === 'lista'">
+                  <label class="label"><span x-text="f.rotulo"></span>
+                    <select class="input" x-model="f.valor"><template x-for="o in f.opcoes" :key="o"><option :value="o" x-text="o" :selected="o === f.valor"></option></template></select>
+                  </label>
+                </template>
+                <p class="mt-1 text-xs text-muted" x-show="f.ajuda" x-text="f.ajuda"></p>
+              </div>
+            </template>
+          </div>
+
+          <!-- Conector MCP -->
+          <template x-if="c.id === 'mcp'">
+            <div class="space-y-5">
+              <div class="label">URL do conector
+                <div class="flex gap-2"><output class="input flex items-center overflow-x-auto font-mono text-xs">https://seu-dominio.com.br/mcp</output>
+                  <button type="button" class="btn btn-ghost btn-icon" aria-label="Copiar URL" @click="copiar('https://seu-dominio.com.br/mcp')"><i x-icon="'copy'"></i></button></div>
+              </div>
+              <div class="label">Token
+                <div class="flex flex-wrap gap-2">
+                  <output class="input flex min-w-0 flex-1 items-center overflow-x-auto font-mono text-xs" x-text="token.novo || token.mascara || 'nenhum token ativo'"></output>
+                  <button type="button" class="btn btn-ghost" x-show="token.novo" @click="copiar(token.novo)"><i x-icon="'copy'"></i> Copiar</button>
+                  <button type="button" class="btn btn-ghost" @click="gerarToken()" x-text="token.mascara ? 'Gerar novo' : 'Gerar token'"></button>
+                  <button type="button" class="btn btn-danger" x-show="token.mascara" @click="revogar()">Revogar</button>
+                </div>
+                <p x-show="token.novo" class="text-xs text-warn">Copie agora: o token completo aparece só uma vez.</p>
+              </div>
+              <fieldset>
+                <legend class="section-title">Permissões por grupo</legend>
+                <div class="divide-y divide-line rounded-lg border border-line">
+                  <template x-for="g in grupos" :key="g.nome">
+                    <label class="flex min-h-12 items-center justify-between gap-3 px-3 py-2 text-sm">
+                      <span><span x-text="g.nome"></span><span class="block text-xs text-muted" x-text="g.ajuda"></span></span>
+                      <input type="checkbox" class="switch" x-model="g.on">
+                    </label>
+                  </template>
+                </div>
+              </fieldset>
+              <div>
+                <h3 class="section-title">Últimas chamadas</h3>
+                <ul class="space-y-1.5 text-[13px]">
+                  <li class="flex justify-between gap-3"><span class="font-mono">salvar_mensagens</span><span class="text-muted">hoje 07:41 · ok</span></li>
+                  <li class="flex justify-between gap-3"><span class="font-mono">adicionar_nota</span><span class="text-muted">ontem 16:02 · ok</span></li>
+                </ul>
+              </div>
+            </div>
+          </template>
+
+          <div x-show="c.resultado" class="mt-4 flex gap-2 rounded-lg border p-3 text-sm" :class="c.resultado?.ok ? 'border-ok/30 bg-ok/10' : 'border-danger/30 bg-danger/10'" role="status">
+            <i x-icon="c.resultado?.ok ? 'circle-check' : 'circle-x'" class="mt-0.5" :class="c.resultado?.ok ? 'text-ok' : 'text-danger'"></i>
+            <span class="whitespace-pre-line" x-text="c.resultado?.texto"></span>
+          </div>
+
+          <div class="mt-4 flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-ghost" :disabled="c.testando" @click="testar(c)">
+              <i x-icon="c.testando ? 'loader-circle' : 'flask-conical'" :class="c.testando && 'animate-spin'"></i><span x-text="c.testando ? 'Testando…' : c.botao"></span>
+            </button>
+            <button type="submit" class="btn btn-primary">Salvar</button>
+          </div>
+        </form>
+      </section>
+    </template>
+  </div>
+
+  <!-- PLAYBOOKS -->
+  <div x-show="aba === 'playbooks'" class="mt-5">
+    <div class="mb-3 flex justify-end"><button type="button" class="btn btn-primary" @click="novoPlaybook()"><i x-icon="'plus'"></i> Novo playbook</button></div>
+    <ul class="card divide-y divide-line">
+      <template x-for="p in playbooks" :key="p.id">
+        <li class="flex flex-wrap items-center gap-3 p-4" :class="!p.ativo && 'opacity-60'">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium" x-text="p.nome"></p>
+            <p class="text-[13px] text-muted" x-text="`${p.oferta} · CNAE ${p.cnae}`"></p>
+          </div>
+          <span class="badge badge-accent tabular-nums" x-text="`prioridade ${p.prioridade}`"></span>
+          <input type="checkbox" class="switch" x-model="p.ativo" :aria-label="`Ativar ${p.nome}`">
+          <button type="button" class="btn btn-ghost btn-icon" :aria-label="`Editar ${p.nome}`" @click="playbook = { ...p }"><i x-icon="'pencil'"></i></button>
+        </li>
+      </template>
+    </ul>
+  </div>
+
+  <!-- SUPRESSÃO -->
+  <div x-show="aba === 'supressao'" class="mt-5 space-y-3">
+    <p class="text-sm text-muted">Quem pediu para não ser contatado. Vale para todos os canais e nunca é apagada.</p>
+    <form class="card flex flex-col gap-2 p-4 sm:flex-row" @submit.prevent="suprimir()">
+      <input class="input sm:flex-1" x-model="novoValor" placeholder="E-mail, telefone ou domínio" aria-label="E-mail, telefone ou domínio" required>
+      <input class="input sm:flex-1" x-model="novoMotivo" placeholder="Motivo (opcional)" aria-label="Motivo">
+      <button type="submit" class="btn btn-primary"><i x-icon="'plus'"></i> Adicionar</button>
+    </form>
+    <div class="flex flex-col gap-2 sm:flex-row sm:justify-between">
+      <input type="search" class="input sm:max-w-xs" x-model="busca" placeholder="Buscar" aria-label="Buscar na lista">
+      <button type="button" class="btn btn-ghost" @click="toast('Importaria um arquivo CSV de opt-outs.')"><i x-icon="'upload'"></i> Importar opt-outs</button>
+    </div>
+    <ul class="card divide-y divide-line">
+      <template x-for="s in suprimidos" :key="s.valor">
+        <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3 text-sm">
+          <span class="flex min-w-0 items-center gap-2"><span class="tag" x-text="s.tipo"></span><span class="truncate" x-text="s.valor"></span></span>
+          <span class="text-[13px] text-muted" x-text="`${s.motivo} · ${s.data}`"></span>
+        </li>
+      </template>
+      <li x-show="!suprimidos.length" class="p-6 text-center text-sm text-muted">Nada encontrado.</li>
+    </ul>
+  </div>
+</main>
+
+<!-- Editor de playbook -->
+<div x-show="playbook" x-transition.opacity class="overlay" @click="playbook = null"></div>
+<aside x-show="playbook" class="drawer" role="dialog" aria-modal="true" aria-label="Playbook"
+       x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+       x-transition:leave="transition duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+  <template x-if="playbook">
+    <form class="flex h-full flex-col" @submit.prevent="salvarPlaybook()">
+      <header class="flex items-center justify-between border-b border-line p-4">
+        <h2 class="text-lg font-semibold" x-text="playbook.id ? playbook.nome : 'Novo playbook'"></h2>
+        <button type="button" class="btn btn-quiet btn-icon" aria-label="Fechar" @click="playbook = null"><i x-icon="'x'" class="text-xl"></i></button>
+      </header>
+      <div class="flex-1 space-y-3 overflow-y-auto p-4">
+        <label class="label">Nome<input class="input" x-model="playbook.nome" required></label>
+        <label class="label">Prefixos de CNAE<input class="input" x-model="playbook.cnae"></label>
+        <label class="label">Palavras-chave<input class="input" x-model="playbook.palavras"></label>
+        <label class="label"><span>Prioridade (Encaixe no score, 0 a 20): <b class="text-txt" x-text="playbook.prioridade"></b></span><input type="range" min="0" max="20" class="min-h-11 w-full accent-accent" x-model.number="playbook.prioridade"></label>
+        <label class="label">Oferta principal<input class="input" x-model="playbook.oferta" required></label>
+        <label class="label">Upsells<input class="input" x-model="playbook.upsells"></label>
+        <label class="label">Dores<textarea class="input min-h-20" x-model="playbook.dores"></textarea></label>
+        <label class="label">Objeções comuns<textarea class="input min-h-20" x-model="playbook.objecoes"></textarea></label>
+        <label class="label">Tom para a IA<textarea class="input min-h-20" x-model="playbook.tom"></textarea></label>
+      </div>
+      <footer class="border-t border-line p-3"><button type="submit" class="btn btn-primary w-full">Salvar playbook</button></footer>
+    </form>
+  </template>
+</aside>
+</body>
+</html>

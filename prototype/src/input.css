@@ -1,0 +1,92 @@
+@import "tailwindcss" source(none);
+@source "../*.html";
+@source "../assets/app.js";
+@source "../assets/dados.js";
+@source "../assets/hoje.js";
+@source "../assets/campanhas.js";
+@source "../assets/configuracoes.js";
+
+@font-face {
+  font-family: "Inter";
+  src: url("./inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Cores do cassianogalvao.com.br */
+  --color-bg: #07060b;
+  --color-surface: #0e0b17;
+  --color-raised: #161222;
+  --color-line: rgb(236 232 246 / 0.08);
+  --color-line-strong: rgb(236 232 246 / 0.18);
+  --color-txt: #ece8f6;
+  --color-muted: #a49db8;
+  --color-accent: #8928ff;
+  --color-accent-light: #b57bff;
+  --color-ok: #00ef9e;
+  --color-warn: #fbbf24;
+  --color-danger: #fb7185;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply bg-bg text-txt font-sans text-[15px] leading-relaxed antialiased; }
+  button:not(:disabled), select, summary, [role="button"] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent-light); outline-offset: 2px; }
+  [x-cloak] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@utility icon {
+  display: inline-flex;
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+  & > svg { width: 100%; height: 100%; }
+}
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-surface; }
+
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 text-sm font-medium whitespace-nowrap transition select-none disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-10; }
+  .btn-primary { @apply bg-accent text-white enabled:hover:brightness-110; }
+  .btn-whats { @apply bg-ok font-semibold text-[#04130d] enabled:hover:brightness-110; }
+  .btn-ghost { @apply border-line-strong bg-transparent text-txt enabled:hover:bg-white/5; }
+  .btn-quiet { @apply text-muted enabled:hover:bg-white/5 enabled:hover:text-txt; }
+  .btn-danger { @apply border-danger/40 text-danger enabled:hover:bg-danger/10; }
+  .btn-icon { @apply w-11 px-0 sm:w-10; }
+
+  .input { @apply min-h-11 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm text-txt placeholder:text-muted/60 focus:border-accent-light sm:min-h-10; }
+  .label { @apply grid content-start gap-1.5 text-[13px] text-muted; }
+
+  .tag { @apply inline-flex items-center gap-1 rounded-md border border-line bg-white/5 px-2 py-0.5 text-xs text-muted; }
+  .badge { @apply inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold; }
+  .badge-ok { @apply border-ok/30 bg-ok/10 text-ok; }
+  .badge-warn { @apply border-warn/30 bg-warn/10 text-warn; }
+  .badge-off { @apply border-line-strong bg-white/5 text-muted; }
+  .badge-danger { @apply border-danger/30 bg-danger/10 text-danger; }
+  .badge-accent { @apply border-accent-light/30 bg-accent/15 text-accent-light; }
+
+  .section-title { @apply mb-3 text-xs font-semibold tracking-wide text-muted uppercase; }
+  .tab { @apply min-h-11 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted hover:text-txt sm:min-h-10; }
+  .tab-active { @apply border-accent text-txt; }
+
+  .progress { @apply h-1.5 overflow-hidden rounded-full bg-white/10; }
+  .progress > span { @apply block h-full rounded-full bg-accent transition-all duration-500; }
+
+  .skeleton { @apply animate-pulse rounded-md bg-white/8; }
+
+  .switch { @apply relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-white/15 transition checked:bg-accent; }
+  .switch::after { content: ""; @apply absolute top-0.5 left-0.5 size-5 rounded-full bg-white transition-transform; }
+  .switch:checked::after { @apply translate-x-5; }
+  .check { @apply size-5 shrink-0 accent-accent; }
+
+  .overlay { @apply fixed inset-0 z-40 bg-black/70 backdrop-blur-sm; }
+  .drawer { @apply fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface sm:max-w-xl; }
+  .modal { @apply fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[90dvh] max-w-md -translate-y-1/2 overflow-y-auto rounded-xl border border-line-strong bg-raised p-5; }
+}

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07060B">
+  <title>Hoje · Meu Web Scraping (protótipo)</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/app.css">
+  <script defer src="assets/icons.js"></script>
+  <script defer src="assets/dados.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/hoje.js"></script>
+  <script defer src="assets/alpine.min.js"></script>
+</head>
+<body class="md:pl-60" data-page="hoje" x-data="hoje" x-cloak
+      :class="(aberto || naoContatar) && 'overflow-hidden'"
+      @keydown.window="atalho($event)">
+<nav id="nav" aria-label="Menu principal"></nav>
+
+<main class="mx-auto max-w-4xl px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-12">
+
+  <!-- Cabeçalho + meta do dia -->
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold">Bom dia, Cassiano</h1>
+      <p class="text-muted" x-text="subtitulo"></p>
+    </div>
+    <div class="sm:w-64">
+      <div class="flex justify-between text-sm">
+        <span class="text-muted">Meta do dia</span>
+        <span class="tabular-nums"><b x-text="abordados"></b> de <span x-text="meta"></span></span>
+      </div>
+      <div class="progress mt-2" role="progressbar" :aria-valuenow="abordados" aria-valuemin="0" :aria-valuemax="meta" aria-label="Meta do dia">
+        <span :style="`width:${Math.min(100, abordados / meta * 100)}%`"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Indicadores -->
+  <section class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores">
+    <template x-for="k in indicadores" :key="k.rotulo">
+      <div class="card p-4">
+        <div class="flex items-center gap-2 text-[13px] text-muted"><i x-icon="k.icone"></i><span x-text="k.rotulo"></span></div>
+        <div class="mt-1 text-2xl font-semibold tabular-nums" x-text="k.valor"></div>
+        <div class="text-xs text-muted" x-text="k.extra"></div>
+      </div>
+    </template>
+  </section>
+
+  <!-- Barra da lista -->
+  <div class="mt-8 mb-3 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="section-title !mb-0">Fila do dia</h2>
+    <div class="flex items-center gap-2">
+      <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · W WhatsApp · E e-mail · D DM</span>
+      <label class="flex items-center gap-2 text-xs text-muted">Protótipo:
+        <select class="input !min-h-9 !w-auto !py-1" x-model="estado">
+          <option value="pronto">Fila pronta</option>
+          <option value="coletando">Coletando</option>
+          <option value="vazio">Sem campanha</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- Carregando -->
+  <div x-show="estado === 'coletando'" class="space-y-3">
+    <p class="flex items-center gap-2 text-sm text-muted"><i x-icon="'loader-circle'" class="animate-spin text-accent-light"></i> Coletando dentistas em Nova Friburgo · 3 de 5 bairros. Diagnóstico em seguida.</p>
+    <template x-for="n in 3" :key="n">
+      <div class="card p-4">
+        <div class="flex gap-3"><div class="skeleton size-8"></div><div class="flex-1 space-y-2"><div class="skeleton h-4 w-2/3"></div><div class="skeleton h-3 w-1/2"></div></div></div>
+        <div class="mt-4 flex gap-2"><div class="skeleton h-5 w-20"></div><div class="skeleton h-5 w-28"></div></div>
+        <div class="skeleton mt-4 h-10 w-full sm:w-64"></div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Vazio -->
+  <div x-show="estado === 'vazio' || (estado === 'pronto' && fila.length === 0)" class="card px-6 py-14 text-center">
+    <i x-icon="estado === 'vazio' ? 'megaphone' : 'circle-check'" class="text-4xl text-accent-light"></i>
+    <p class="mt-3 font-medium" x-text="estado === 'vazio' ? 'Nenhuma campanha ativa.' : 'Fila do dia zerada.'"></p>
+    <p class="mt-1 text-sm text-muted" x-text="estado === 'vazio' ? 'Crie uma campanha e a fila aparece amanhã às 8h.' : 'Os próximos leads chegam amanhã às 8h.'"></p>
+    <a href="campanhas.html" class="btn btn-primary mt-5" x-text="estado === 'vazio' ? 'Criar a primeira' : 'Ver campanhas'"></a>
+  </div>
+
+  <!-- Cartões -->
+  <ul x-show="estado === 'pronto' && fila.length" class="space-y-3">
+    <template x-for="(l, i) in fila" :key="l.id">
+      <li class="card relative p-4 transition-all duration-300"
+          :id="`card-${l.id}`"
+          :class="[foco === i && '!border-accent-light/60', saindo === l.id && 'translate-x-24 opacity-0']"
+          @click="foco = i">
+        <div class="flex items-start gap-3">
+          <span class="badge mt-0.5 size-8 justify-center !px-0 text-sm" :class="corFaixa(l.faixa)" :title="`Faixa ${l.faixa} · ${l.total} pontos`" x-text="l.faixa"></span>
+          <div class="min-w-0 flex-1">
+            <button type="button" class="block max-w-full text-left font-semibold hover:text-accent-light" @click="abrir(l)" x-text="l.nome"></button>
+            <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+              <span x-text="l.bairro"></span><span aria-hidden="true">·</span>
+              <i x-icon="'star'" class="text-warn"></i>
+              <span class="tabular-nums" x-text="`${fmt.nota(l.nota)} (${l.avaliacoes})`"></span><span aria-hidden="true">·</span>
+              <span class="tabular-nums" x-text="`${l.total} pts`"></span>
+            </p>
+          </div>
+          <div class="relative">
+            <button type="button" class="btn btn-quiet btn-icon" :aria-expanded="menu === l.id" :aria-label="`Mais ações: ${l.nome}`" @click.stop="menu = menu === l.id ? null : l.id"><i x-icon="'ellipsis'" class="text-lg"></i></button>
+            <div x-show="menu === l.id" @click.outside="menu = null" x-transition class="absolute right-0 z-20 mt-1 w-52 rounded-lg border border-line-strong bg-raised p-1 shadow-2xl">
+              <button type="button" class="btn btn-quiet w-full !justify-start" @click="abrir(l)"><i x-icon="'eye'"></i> Abrir ficha</button>
+              <button type="button" class="btn btn-quiet w-full !justify-start" x-show="l.instagram" @click="gerarDm(l)"><i x-icon="'sparkles'"></i> Gerar DM</button>
+              <button type="button" class="btn btn-quiet w-full !justify-start !text-danger" @click="descartar(l)"><i x-icon="'trash-2'"></i> Descartar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          <span class="badge badge-warn" x-show="l.pendente"><i x-icon="'clock'"></i> Pendente de ontem</span>
+          <span class="badge badge-danger" x-show="l.confianca < 0.6"><i x-icon="'triangle-alert'"></i> Revisar com atenção</span>
+          <template x-for="s in l.sinais.slice(0, 3)" :key="s[0]"><span class="tag" x-text="s[0]"></span></template>
+        </div>
+
+        <p class="mt-2 text-sm"><span class="text-muted">Oferta:</span> <span x-text="l.oferta"></span></p>
+
+        <button type="button" class="mt-1 flex min-h-11 w-full items-center gap-2 text-left text-[13px] text-muted hover:text-txt sm:min-h-9" :aria-expanded="previa === l.id" @click="previa = previa === l.id ? null : l.id">
+          <i x-icon="previa === l.id ? 'chevron-down' : 'chevron-right'"></i>
+          <span class="truncate" x-text="previa === l.id ? 'Mensagem de WhatsApp (edite à vontade)' : l.whatsapp"></span>
+        </button>
+        <div x-show="previa === l.id" x-transition.opacity>
+          <textarea class="input min-h-36" x-model="l.whatsapp" :aria-label="`Mensagem de WhatsApp para ${l.nome}`"></textarea>
+          <p class="mt-1 text-right text-xs tabular-nums" :class="l.whatsapp.length > 600 ? 'text-danger' : 'text-muted'" x-text="`${l.whatsapp.length} / 600`"></p>
+        </div>
+
+        <!-- DM sob demanda -->
+        <div x-show="dmAberta === l.id" class="mt-2 rounded-lg border border-line bg-bg p-3">
+          <div x-show="gerando === l.id" class="space-y-2"><div class="skeleton h-3 w-full"></div><div class="skeleton h-3 w-3/4"></div></div>
+          <div x-show="gerando !== l.id">
+            <textarea class="input min-h-24" x-model="l.dm" :aria-label="`DM para ${l.nome}`"></textarea>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-muted tabular-nums" x-text="`${l.dm.length} / 400 · DMs hoje: ${dms} de 10`"></span>
+              <button type="button" class="btn btn-ghost" @click="abrirDm(l)"><i x-icon="'copy'"></i> Abrir DM</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 grid grid-cols-2 gap-2 sm:flex">
+          <button type="button" class="btn btn-whats sm:min-w-36" x-show="!l.whatsAberto" @click="whatsapp(l)"><i x-icon="'message-circle'"></i> WhatsApp</button>
+          <button type="button" class="btn btn-primary sm:min-w-36" x-show="l.whatsAberto" @click="enviei(l)"><i x-icon="'check'"></i> Enviei</button>
+          <button type="button" class="btn btn-ghost" x-show="l.email" :disabled="l.emailAprovado" @click="aprovarEmail(l)">
+            <i x-icon="l.emailAprovado ? 'check' : 'mail'"></i><span x-text="l.emailAprovado ? 'E-mail na fila' : 'Aprovar e-mail'"></span>
+          </button>
+          <span x-show="!l.email" class="flex min-h-11 items-center justify-center gap-1.5 text-xs text-muted sm:min-h-10 sm:px-2"><i x-icon="'mail'"></i> Sem e-mail</span>
+          <button type="button" class="btn btn-quiet col-span-2" x-show="l.whatsAberto" @click="whatsapp(l)">Abrir de novo</button>
+        </div>
+        <p x-show="incerto(l)" class="mt-2 flex items-center gap-1.5 text-xs text-muted"><i x-icon="'info'"></i> Telefone fixo: WhatsApp incerto.</p>
+      </li>
+    </template>
+  </ul>
+
+  <div x-show="estado === 'pronto' && fila.length" class="mt-4 text-center">
+    <button type="button" class="btn btn-quiet" @click="toast('No sistema, abre a lista completa dos 30 leads de hoje.')">Ver todos os leads de hoje <i x-icon="'arrow-right'"></i></button>
+  </div>
+</main>
+
+<!-- Ficha do lead: painel lateral sobre a fila -->
+<div x-show="aberto" x-transition.opacity class="overlay" @click="fechar()"></div>
+<aside x-show="aberto" class="drawer" role="dialog" aria-modal="true" aria-label="Ficha do lead"
+       x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+       x-transition:leave="transition duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+  <template x-if="aberto">
+    <div class="flex h-full flex-col">
+      <header class="flex items-start gap-3 border-b border-line p-4">
+        <span class="badge mt-0.5 size-10 justify-center !px-0 text-base" :class="corFaixa(aberto.faixa)" x-text="aberto.faixa"></span>
+        <div class="min-w-0 flex-1">
+          <h2 class="text-lg leading-snug font-semibold" x-text="aberto.nome"></h2>
+          <p class="text-[13px] text-muted" x-text="`${aberto.segmento} · ${aberto.bairro}, ${aberto.cidade}`"></p>
+        </div>
+        <button type="button" class="btn btn-quiet btn-icon" aria-label="Fechar ficha" x-ref="fechar" @click="fechar()"><i x-icon="'x'" class="text-xl"></i></button>
+      </header>
+
+      <div class="flex-1 space-y-7 overflow-y-auto p-4">
+        <!-- Dados e links -->
+        <section>
+          <h3 class="section-title">Dados</h3>
+          <dl class="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+            <div class="flex items-center gap-2"><i x-icon="'phone'" class="text-muted"></i><span class="tabular-nums" x-text="aberto.telefone"></span></div>
+            <div class="flex items-center gap-2"><i x-icon="'mail'" class="text-muted"></i><span class="truncate" x-text="aberto.email || 'sem e-mail'"></span></div>
+            <div class="flex items-center gap-2"><i x-icon="'star'" class="text-muted"></i><span x-text="`${fmt.nota(aberto.nota)} com ${aberto.avaliacoes} avaliações`"></span></div>
+            <div class="flex items-center gap-2"><i x-icon="'briefcase'" class="text-muted"></i><span>Fonte: Google Maps</span></div>
+          </dl>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-ghost" @click="toast('Abriria a empresa no Google Maps.')"><i x-icon="'map-pin'"></i> Maps</button>
+            <button type="button" class="btn btn-ghost" x-show="aberto.site" @click="toast('Abriria o site.')"><i x-icon="'globe'"></i> Site</button>
+            <button type="button" class="btn btn-ghost" x-show="aberto.instagram" @click="toast('Abriria o Instagram.')"><i x-icon="'at-sign'"></i> Instagram</button>
+          </div>
+        </section>
+
+        <!-- Sinais -->
+        <section>
+          <h3 class="section-title">Sinais e evidências</h3>
+          <ul class="divide-y divide-line rounded-lg border border-line">
+            <template x-for="s in aberto.sinais" :key="s[0]">
+              <li class="flex items-start justify-between gap-3 p-3">
+                <div><p class="text-sm font-medium first-letter:uppercase" x-text="s[0]"></p><p class="text-[13px] text-muted" x-text="s[2]"></p></div>
+                <span class="badge badge-accent tabular-nums" x-text="`+${s[1]}`"></span>
+              </li>
+            </template>
+          </ul>
+        </section>
+
+        <!-- Score -->
+        <section>
+          <h3 class="section-title">Score <span class="text-txt tabular-nums normal-case" x-text="`${aberto.total} de 100`"></span></h3>
+          <div class="space-y-2.5">
+            <template x-for="p in aberto.score" :key="p[0]">
+              <div class="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 text-[13px]">
+                <span class="text-muted" x-text="p[0]"></span>
+                <div class="progress"><span :style="`width:${p[1] / p[2] * 100}%`"></span></div>
+                <span class="text-right tabular-nums" x-text="`${p[1]}/${p[2]}`"></span>
+              </div>
+            </template>
+          </div>
+        </section>
+
+        <!-- Estratégia -->
+        <section>
+          <h3 class="section-title">Estratégia</h3>
+          <div class="space-y-3 rounded-lg border border-line p-3 text-sm">
+            <div><p class="text-[13px] text-muted">Oferta principal</p><p class="font-medium" x-text="aberto.oferta"></p>
+              <div class="mt-1.5 flex flex-wrap gap-1.5"><template x-for="p in aberto.pacote" :key="p"><span class="tag" x-text="p"></span></template></div></div>
+            <div><p class="text-[13px] text-muted">Resumo para você</p><p x-text="aberto.resumo"></p></div>
+            <div><p class="text-[13px] text-muted">Ângulo</p><p x-text="aberto.angulo"></p></div>
+            <div><p class="text-[13px] text-muted">Objeções prováveis</p><ul class="list-disc pl-5"><template x-for="o in aberto.objecoes" :key="o"><li x-text="o"></li></template></ul></div>
+            <div><p class="text-[13px] text-muted">Fatos citados, conferidos nas evidências</p>
+              <div class="mt-1 flex flex-wrap gap-1.5"><template x-for="f in aberto.fatos" :key="f"><span class="badge badge-ok"><i x-icon="'check'"></i><span x-text="f"></span></span></template></div></div>
+            <p class="text-[13px] text-muted" x-text="`Confiança ${Math.round(aberto.confianca * 100)}% · escrita por: ${aberto.provider}`"></p>
+          </div>
+        </section>
+
+        <!-- Mensagens -->
+        <section>
+          <h3 class="section-title">Mensagens</h3>
+          <div class="flex overflow-x-auto border-b border-line" role="tablist">
+            <template x-for="a in abas" :key="a">
+              <button type="button" role="tab" class="tab" :class="aba === a && 'tab-active'" :aria-selected="aba === a" x-show="a !== 'DM' || aberto.instagram" x-text="a" @click="aba = a"></button>
+            </template>
+          </div>
+
+          <div x-show="aba === 'WhatsApp'" class="pt-3">
+            <textarea class="input min-h-44" x-model="aberto.whatsapp" aria-label="Mensagem de WhatsApp"></textarea>
+            <p class="mt-1 text-right text-xs tabular-nums" :class="aberto.whatsapp.length > 600 ? 'text-danger' : 'text-muted'" x-text="`${aberto.whatsapp.length} / 600 caracteres`"></p>
+          </div>
+
+          <div x-show="aba === 'E-mail'" class="space-y-3 pt-3">
+            <template x-if="!aberto.email"><p class="text-sm text-muted">Este lead não tem e-mail.</p></template>
+            <label class="label">Assunto
+              <input class="input" x-model="aberto.emailAssunto">
+              <span class="text-right text-xs tabular-nums" :class="aberto.emailAssunto.length > 60 && 'text-danger'" x-text="`${aberto.emailAssunto.length} / 60`"></span>
+            </label>
+            <label class="label">Corpo
+              <textarea class="input min-h-52" x-model="aberto.emailCorpo"></textarea>
+              <span class="text-right text-xs tabular-nums" :class="fmt.words(aberto.emailCorpo) > 120 && 'text-danger'" x-text="`${fmt.words(aberto.emailCorpo)} / 120 palavras`"></span>
+            </label>
+          </div>
+
+          <div x-show="aba === 'DM'" class="pt-3">
+            <p x-show="!aberto.dm && gerando !== aberto.id" class="mb-3 text-sm text-muted">A DM nunca é gerada sozinha. Peça quando quiser.</p>
+            <div x-show="gerando === aberto.id" class="mb-3 space-y-2"><div class="skeleton h-3 w-full"></div><div class="skeleton h-3 w-2/3"></div></div>
+            <textarea x-show="aberto.dm" class="input min-h-28" x-model="aberto.dm" aria-label="DM do Instagram"></textarea>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="btn btn-ghost" @click="gerarDm(aberto)"><i x-icon="'sparkles'"></i><span x-text="aberto.dm ? 'Gerar outra' : 'Gerar DM'"></span></button>
+              <button type="button" class="btn btn-ghost" x-show="aberto.dm" @click="abrirDm(aberto)"><i x-icon="'copy'"></i> Abrir DM</button>
+            </div>
+          </div>
+
+          <ol x-show="aba === 'Follow-ups'" class="space-y-2 pt-3">
+            <template x-for="f in aberto.followups" :key="f.dia">
+              <li class="rounded-lg border border-line p-3">
+                <p class="mb-1.5 text-[13px] text-muted" x-text="`Dia ${f.dia} · ${f.canal}`"></p>
+                <textarea class="input min-h-20" x-model="f.texto" :aria-label="`Follow-up do dia ${f.dia}`"></textarea>
+              </li>
+            </template>
+          </ol>
+
+          <div class="mt-3 flex flex-wrap items-center gap-2" x-show="aba === 'WhatsApp' || aba === 'E-mail'">
+            <button type="button" class="btn btn-ghost" @click="regerar('Outro ângulo')"><i x-icon="'refresh-cw'"></i> Outro ângulo</button>
+            <button type="button" class="btn btn-ghost" @click="regerar('Mais curta')"><i x-icon="'scissors'"></i> Encurtar</button>
+            <button type="button" class="btn btn-ghost" @click="regerar('Mais formal')"><i x-icon="'briefcase'"></i> Mais formal</button>
+            <select class="input !w-auto" aria-label="Trocar oferta principal" @change="regerar('Oferta: ' + $event.target.value); $event.target.selectedIndex = 0">
+              <option>Trocar oferta…</option><option>Site</option><option>Social media</option><option>Motion</option><option>Sistemas e automação</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Pipeline -->
+        <section class="grid gap-3 sm:grid-cols-2">
+          <label class="label">Etapa
+            <select class="input" @change="toast('Etapa alterada para ' + $event.target.value + '.')">
+              <option>Novo</option><option>Abordado</option><option>Respondeu</option><option>Reunião</option><option>Proposta</option><option>Ganho</option><option>Perdido</option>
+            </select>
+          </label>
+          <label class="label">Próxima ação<input type="date" class="input"></label>
+          <label class="label sm:col-span-2">Anotação<textarea class="input min-h-20" placeholder="O que vale lembrar sobre este lead"></textarea></label>
+        </section>
+
+        <!-- Histórico -->
+        <section>
+          <h3 class="section-title">Histórico</h3>
+          <ol class="space-y-2 border-l border-line pl-4 text-sm">
+            <template x-for="(h, i) in aberto.historico" :key="i">
+              <li><span class="text-[13px] text-muted tabular-nums" x-text="h.quando"></span><br><span x-text="h.texto"></span></li>
+            </template>
+          </ol>
+        </section>
+
+        <section class="flex flex-wrap gap-2 border-t border-line pt-4">
+          <button type="button" class="btn btn-quiet" @click="descartar(aberto)"><i x-icon="'trash-2'"></i> Descartar</button>
+          <button type="button" class="btn btn-danger" @click="naoContatar = aberto"><i x-icon="'shield-ban'"></i> Não contatar</button>
+        </section>
+      </div>
+
+      <footer class="grid grid-cols-2 gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button type="button" class="btn btn-whats" x-show="!aberto.whatsAberto" @click="whatsapp(aberto)"><i x-icon="'message-circle'"></i> WhatsApp</button>
+        <button type="button" class="btn btn-primary" x-show="aberto.whatsAberto" @click="enviei(aberto)"><i x-icon="'check'"></i> Enviei</button>
+        <button type="button" class="btn btn-ghost" :disabled="!aberto.email || aberto.emailAprovado" @click="aprovarEmail(aberto)">
+          <i x-icon="'mail'"></i><span x-text="aberto.emailAprovado ? 'E-mail na fila' : 'Aprovar e-mail'"></span>
+        </button>
+      </footer>
+    </div>
+  </template>
+</aside>
+
+<!-- Confirmação: não contatar -->
+<div x-show="naoContatar" class="overlay !z-[55]" @click="naoContatar = null"></div>
+<div x-show="naoContatar" class="modal !z-[56]" role="alertdialog" aria-modal="true" aria-labelledby="nc-titulo">
+  <h2 id="nc-titulo" class="font-semibold">Não contatar mais?</h2>
+  <p class="mt-2 text-sm text-muted"><span class="text-txt" x-text="naoContatar?.nome"></span>: e-mail, telefone e domínio vão para a lista de supressão. Ela vale para todos os canais e não é apagada.</p>
+  <div class="mt-5 flex justify-end gap-2">
+    <button type="button" class="btn btn-ghost" @click="naoContatar = null">Cancelar</button>
+    <button type="button" class="btn btn-danger" @click="suprimir()">Não contatar</button>
+  </div>
+</div>
+</body>
+</html>

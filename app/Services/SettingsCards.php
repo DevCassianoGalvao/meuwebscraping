@@ -265,6 +265,7 @@ final class SettingsCards
             'host' => (bool) preg_match('/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i', $value),
             'digitos' => (bool) preg_match('/^\d{1,30}$/', $value),
             'arroba' => (bool) preg_match('/^@?[a-z0-9._]{1,30}$/i', $value),
+            'url' => filter_var($value, FILTER_VALIDATE_URL) !== false && preg_match('#^https?://[^?\#@]+$#i', $value),
             'telefone' => (bool) preg_match('/^\d{10,13}$/', (string) preg_replace('/[\s()+.-]/', '', $value)),
             default => true,
         };
@@ -276,11 +277,16 @@ final class SettingsCards
                 'host' => 'Informe só o endereço do servidor, como smtp.seudominio.com.br.',
                 'digitos' => 'Use apenas números.',
                 'arroba' => 'Perfil inválido.',
+                'url' => 'Informe um endereço como https://seudominio.com.br.',
                 default => 'Telefone inválido.',
             });
         }
 
-        return $type === 'arroba' ? ltrim($value, '@') : $value;
+        return match ($type) {
+            'arroba' => ltrim($value, '@'),
+            'url' => rtrim($value, '/'),
+            default => $value,
+        };
     }
 
     /** @param array<string,mixed> $definition */

@@ -9,6 +9,7 @@ use App\Core\Database;
 use App\Core\Env;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CampaignRepository;
+use App\Repositories\CollectionRepository;
 use App\Repositories\LoginAttemptRepository;
 use App\Repositories\McpTokenRepository;
 use App\Repositories\PdoAuditLogRepository;
@@ -19,19 +20,31 @@ use App\Repositories\PlaybookRepository;
 use App\Repositories\SettingsRepository;
 use App\Repositories\SuppressionRepository;
 use App\Repositories\UserRepository;
+use App\Services\Apify\ApifyApi;
+use App\Services\Apify\ApifyBudget;
+use App\Services\Apify\ApifyClient;
+use App\Services\ApifyWebhook;
 use App\Services\Campaigns;
 use App\Services\Connection\McpStatusTest;
 use App\Services\Connection\ProfilePreviewTest;
 use App\Services\Connection\SmtpConnectionTest;
 use App\Services\Crypto;
+use App\Services\Jobs\ApifyImportJob;
+use App\Services\Jobs\ApifyPollJob;
+use App\Services\Jobs\ApifyStartJob;
+use App\Services\Jobs\JobQueue;
+use App\Services\Jobs\PdoJobQueue;
+use App\Services\Jobs\Worker;
 use App\Services\LoginThrottle;
 use App\Services\Mail\PhpMailerTransport;
 use App\Services\McpTokens;
 use App\Services\Playbooks;
+use App\Services\Searches;
 use App\Services\Settings;
 use App\Services\SettingsCards;
 use App\Services\Suppression;
 use App\Sources\ApifyConnectionTest;
+use App\Sources\GoogleMapsSearch;
 use App\Sources\MetaConnectionTest;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
@@ -94,5 +107,38 @@ $c->set('teste.instagram', static fn (Container $c) => new MetaConnectionTest($c
 $c->set('teste.email', static fn (Container $c) => new SmtpConnectionTest(new PhpMailerTransport(), $c->get(SettingsCards::class)));
 $c->set('teste.perfil', static fn (Container $c) => new ProfilePreviewTest($c->get(SettingsCards::class)));
 $c->set('teste.mcp', static fn (Container $c) => new McpStatusTest($c->get(McpTokens::class), $c->get(AuditLogRepository::class)));
+
+// Coleta: Apify, buscas e fila.
+$c->set('apify.config', static fn () => require BASE_PATH . '/config/apify.php');
+$c->set(CollectionRepository::class, static fn (Container $c) => new CollectionRepository($c->get(PDO::class)));
+$c->set(JobQueue::class, static fn (Container $c) => new PdoJobQueue($c->get(PDO::class)));
+$c->set(ApifyApi::class, static fn (Container $c) => new ApifyClient(
+    // Mais curto que o das telas: cada job precisa caber na fatia do worker.
+    new Client(['timeout' => 20, 'connect_timeout' => 8]),
+    $c->get(Settings::class),
+));
+$c->set(ApifyBudget::class, static fn (Container $c) => new ApifyBudget(
+    $c->get(ApifyApi::class), $c->get(CollectionRepository::class), $c->get(SettingsCards::class),
+));
+$c->set(GoogleMapsSearch::class, static fn (Container $c) => new GoogleMapsSearch($c->get('apify.config')['google_maps']));
+$c->set(Searches::class, static fn (Container $c) => new Searches(
+    $c->get(CollectionRepository::class), $c->get(JobQueue::class), $c->get(GoogleMapsSearch::class),
+));
+$c->set(ApifyWebhook::class, static fn (Container $c) => new ApifyWebhook(
+    $c->get(SettingsCards::class), $c->get(Settings::class), $c->get(CollectionRepository::class), $c->get(JobQueue::class),
+));
+$c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::class), [
+    'apify.start' => static fn () => new ApifyStartJob(
+        $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(ApifyBudget::class),
+        $c->get(GoogleMapsSearch::class), $c->get(ApifyWebhook::class), $c->get(JobQueue::class),
+        $c->get(Settings::class), $c->get('apify.config'),
+    ),
+    'apify.poll' => static fn () => new ApifyPollJob(
+        $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(JobQueue::class), $c->get('apify.config'),
+    ),
+    'apify.import' => static fn () => new ApifyImportJob(
+        $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(JobQueue::class), $c->get('apify.config'),
+    ),
+]));
 
 return $c;

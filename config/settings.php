@@ -34,6 +34,8 @@ return [
             'teto_usd' => ['rotulo' => 'Teto mensal (US$)', 'tipo' => 'number', 'padrao' => '4.50', 'min' => 0, 'max' => 1000, 'passo' => '0.10'],
             'lugares_dia' => ['rotulo' => 'Lugares por dia', 'tipo' => 'number', 'padrao' => '60', 'min' => 1, 'max' => 1000, 'inteiro' => true],
             'horario' => ['rotulo' => 'Horário da rotina', 'tipo' => 'time', 'padrao' => '06:00'],
+            'url_publica' => ['rotulo' => 'Endereço público do sistema', 'tipo' => 'url', 'largo' => true,
+                'ajuda' => 'Ex.: https://prospeccao.seudominio.com.br. A Apify avisa neste endereço quando um run termina. Vazio ou sem HTTPS: o sistema consulta a cada minuto.'],
         ],
     ],
     'instagram' => [

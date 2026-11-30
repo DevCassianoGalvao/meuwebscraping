@@ -25,6 +25,25 @@ No primeiro login, um assistente de quatro passos pede a chave da Anthropic, o t
 
 Cole as chaves só na tela do sistema. Em cada cartão, **Testar** salva e testa na hora: o de IA faz uma chamada paga de frações de centavo, o de e-mail envia uma mensagem apenas para o seu usuário.
 
+## Coleta e fila
+
+O worker (`cron/worker.php`) processa a tabela `jobs`: `apify.start` → `apify.poll` → `apify.import`. Um job que falha três vezes fica com status `falhou`. Com o "Endereço público do sistema" (Coleta) em HTTPS, a Apify avisa o fim do run pelo webhook; sem ele, o sistema consulta a cada minuto.
+
+Busca real de ponta a ponta (gasta crédito; mostra a estimativa antes) que salva a fixture anonimizada:
+
+```bash
+docker compose exec app php bin/coleta-teste.php
+```
+
+Teste de integração (apaga dados; só em ambiente descartável, sem usuários):
+
+```bash
+APP_PORT=8089 DB_PORT_HOST=3308 docker compose -p mwse2e up -d
+docker compose -p mwse2e exec app php database/migrate.php
+docker compose -p mwse2e exec -e MWS_INTEGRACAO=1 app vendor/bin/phpunit --testsuite integracao
+APP_PORT=8089 DB_PORT_HOST=3308 docker compose -p mwse2e down -v
+```
+
 ## CSS
 
 Depois de mudar classes em `app/Views`, `public/assets/js` ou no protótipo, rode `sh bin/tailwind.sh` (ou `--watch` para o app). O tema comum está em `resources/css/theme.css` e o CSS compilado vai no repositório.

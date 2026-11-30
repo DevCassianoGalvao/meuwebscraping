@@ -1,0 +1,113 @@
+[
+  {
+    "searchString": "dentista",
+    "categoryName": "Dentista",
+    "categories": [
+      "Dentista",
+      "Clínica odontológica"
+    ],
+    "neighborhood": "Centro",
+    "city": "Nova Friburgo",
+    "state": "Rio de Janeiro",
+    "countryCode": "BR",
+    "postalCode": "28600-000",
+    "permanentlyClosed": false,
+    "temporarilyClosed": false,
+    "language": "pt-BR",
+    "scrapedAt": "2026-11-30T09:10:00.000Z",
+    "openingHours": [
+      {
+        "day": "segunda-feira",
+        "hours": "08:00 to 18:00"
+      }
+    ],
+    "title": "Clínica Fictícia Um",
+    "address": "Rua Fictícia, 1 - Centro, Nova Friburgo - RJ",
+    "street": "Rua Fictícia, 1",
+    "phone": "(22) 90000-0001",
+    "phoneUnformatted": "+5522900000001",
+    "website": "https://clinica-um.exemplo/",
+    "totalScore": 4.8,
+    "reviewsCount": 230,
+    "placeId": "ChIJsimulado0001",
+    "url": "https://www.google.com/maps/place/simulado-1",
+    "location": {
+      "lat": -22.28,
+      "lng": -42.53
+    }
+  },
+  {
+    "searchString": "dentista",
+    "categoryName": "Dentista",
+    "categories": [
+      "Dentista",
+      "Clínica odontológica"
+    ],
+    "neighborhood": "Centro",
+    "city": "Nova Friburgo",
+    "state": "Rio de Janeiro",
+    "countryCode": "BR",
+    "postalCode": "28600-000",
+    "permanentlyClosed": false,
+    "temporarilyClosed": false,
+    "language": "pt-BR",
+    "scrapedAt": "2026-11-30T09:10:00.000Z",
+    "openingHours": [
+      {
+        "day": "segunda-feira",
+        "hours": "08:00 to 18:00"
+      }
+    ],
+    "title": "Consultório Fictício Dois",
+    "address": "Rua Fictícia, 2 - Centro, Nova Friburgo - RJ",
+    "street": "Rua Fictícia, 2",
+    "phone": "(22) 2500-0002",
+    "phoneUnformatted": "+552225000002",
+    "website": "https://instagram.com/ficticio_dois",
+    "totalScore": 4.2,
+    "reviewsCount": 9,
+    "placeId": "ChIJsimulado0002",
+    "url": "https://www.google.com/maps/place/simulado-2",
+    "location": {
+      "lat": -22.28,
+      "lng": -42.53
+    }
+  },
+  {
+    "searchString": "dentista",
+    "categoryName": "Dentista",
+    "categories": [
+      "Dentista",
+      "Clínica odontológica"
+    ],
+    "neighborhood": "Centro",
+    "city": "Nova Friburgo",
+    "state": "Rio de Janeiro",
+    "countryCode": "BR",
+    "postalCode": "28600-000",
+    "permanentlyClosed": false,
+    "temporarilyClosed": false,
+    "language": "pt-BR",
+    "scrapedAt": "2026-11-30T09:10:00.000Z",
+    "openingHours": [
+      {
+        "day": "segunda-feira",
+        "hours": "08:00 to 18:00"
+      }
+    ],
+    "title": "Odonto Fictícia Três",
+    "address": "Rua Fictícia, 3 - Centro, Nova Friburgo - RJ",
+    "street": "Rua Fictícia, 3",
+    "phone": null,
+    "phoneUnformatted": null,
+    "website": null,
+    "totalScore": null,
+    "reviewsCount": 0,
+    "placeId": "ChIJsimulado0003",
+    "url": "https://www.google.com/maps/place/simulado-3",
+    "location": {
+      "lat": -22.28,
+      "lng": -42.53
+    }
+  }
+]

@@ -14,5 +14,8 @@
 Thumbs.db
 .idea/
 
+# Dados reais de coleta (têm dados pessoais)
+/tests/fixtures/*.local.json
+
 # Binários de desenvolvimento (baixados por bin/tailwind.sh)
 /tools/

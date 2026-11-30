@@ -1,0 +1,6 @@
+# O código roda em Linux (Docker e hospedagem): sempre LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

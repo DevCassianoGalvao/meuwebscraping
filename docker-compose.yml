@@ -1,0 +1,42 @@
+# Ambiente local que espelha a hospedagem compartilhada: Apache + PHP 8.2 e MySQL 8.
+# Sem processos longos: não há container de cron nem de worker. Rode o cron à mão:
+#   docker compose exec app php cron/worker.php
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    ports:
+      - "8088:80"
+    volumes:
+      - .:/var/www/html
+    environment:
+      TZ: America/Sao_Paulo
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=-03:00
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-meuwebscraping}
+      MYSQL_USER: ${DB_USERNAME:-mws}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-troque-esta-senha}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      TZ: America/Sao_Paulo
+    ports:
+      - "3307:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:

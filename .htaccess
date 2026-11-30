@@ -1,0 +1,11 @@
+# Plano B para hospedagem que não deixa apontar o domínio para public/.
+# Tudo é reescrito para public/, então .env, vendor/, app/ e storage/ nunca são servidos.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

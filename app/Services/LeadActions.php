@@ -69,6 +69,14 @@ final class LeadActions
         $this->daily->event($id, 'enviei', ['canal' => 'whatsapp']);
     }
 
+    /** Botão "Abrir DM": só registra; o envio é seu, no Instagram. */
+    public function openedDirectMessage(int $id): void
+    {
+        $this->require($id);
+        $this->assertContactable($id);
+        $this->daily->event($id, 'dm_aberta');
+    }
+
     public function discard(int $id): void
     {
         $this->require($id);

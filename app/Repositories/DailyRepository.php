@@ -70,8 +70,8 @@ final class DailyRepository
         return $this->all(
             'SELECT c.id, c.nome, c.segmento, c.bairro, c.cidade, c.uf, c.nota, c.avaliacoes, c.telefone, c.telefone_celular,
                     c.telefone_normalizado, c.email, c.instagram, c.website,
-                    q.fila_data, q.whatsapp_aberto_em, s.total, s.faixa, y.oferta_principal AS oferta,
-                    t.id AS strategy_id, t.whatsapp, t.confianca, t.provider, t.oferta_principal AS oferta_estrategia
+                    q.fila_data, q.whatsapp_aberto_em, c.id AS company_id, s.total, s.faixa, y.oferta_principal AS oferta,
+                    t.id AS strategy_id, t.whatsapp, t.dm, t.confianca, t.provider, t.oferta_principal AS oferta_estrategia
              FROM daily_queue q
              JOIN companies c ON c.id = q.company_id
              LEFT JOIN scores s ON s.company_id = c.id
@@ -139,8 +139,8 @@ final class DailyRepository
     public function insertStrategy(array $data): void
     {
         $this->execute(
-            'INSERT INTO strategies (company_id, playbook_id, versao, json_ia, oferta_principal, whatsapp, email_assunto, email_corpo, confianca, provider)
-             VALUES (:company_id, :playbook_id, :versao, :json_ia, :oferta_principal, :whatsapp, :email_assunto, :email_corpo, :confianca, :provider)',
+            'INSERT INTO strategies (company_id, playbook_id, versao, json_ia, oferta_principal, whatsapp, email_assunto, email_corpo, confianca, provider, modelo)
+             VALUES (:company_id, :playbook_id, :versao, :json_ia, :oferta_principal, :whatsapp, :email_assunto, :email_corpo, :confianca, :provider, :modelo)',
             $data,
         );
     }
@@ -150,6 +150,80 @@ final class DailyRepository
         $this->execute(
             'UPDATE strategies SET whatsapp = :w, email_assunto = :a, email_corpo = :c WHERE id = :id',
             ['w' => $whatsapp, 'a' => $subject, 'c' => $body, 'id' => $strategyId],
+        );
+    }
+
+    public function setDirectMessage(int $strategyId, string $text): void
+    {
+        $this->execute('UPDATE strategies SET dm = :dm WHERE id = :id', ['dm' => $text, 'id' => $strategyId]);
+    }
+
+    /** @return list<array<string,mixed>> versões da mais nova para a mais antiga */
+    public function versions(int $companyId): array
+    {
+        return $this->all(
+            'SELECT versao, provider, created_at FROM strategies WHERE company_id = :e ORDER BY versao DESC',
+            ['e' => $companyId],
+        );
+    }
+
+    public function copyStrategy(int $companyId, int $version): bool
+    {
+        $next = 1 + (int) $this->value('SELECT COALESCE(MAX(versao), 0) FROM strategies WHERE company_id = :e', ['e' => $companyId]);
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO strategies (company_id, playbook_id, versao, json_ia, oferta_principal, whatsapp, email_assunto, email_corpo, dm, confianca, provider, modelo)
+             SELECT company_id, playbook_id, :nova, json_ia, oferta_principal, whatsapp, email_assunto, email_corpo, dm, confianca, provider, modelo
+             FROM strategies WHERE company_id = :e AND versao = :v'
+        );
+        $stmt->execute(['nova' => $next, 'e' => $companyId, 'v' => $version]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /** @return list<array{canal:string, assunto:?string, texto:string}> os exemplos mais recentes do playbook */
+    public function examples(int $playbookId): array
+    {
+        return $this->all(
+            'SELECT canal, assunto, texto FROM playbook_examples WHERE playbook_id = :p AND ativo = 1 ORDER BY id DESC LIMIT 3',
+            ['p' => $playbookId],
+        );
+    }
+
+    public function addExample(int $playbookId, string $text): void
+    {
+        $exists = $this->value(
+            'SELECT COUNT(*) FROM playbook_examples WHERE playbook_id = :p AND texto = :t',
+            ['p' => $playbookId, 't' => $text],
+        );
+        if ((int) $exists === 0) {
+            $this->execute(
+                "INSERT INTO playbook_examples (playbook_id, canal, texto) VALUES (:p, 'whatsapp', :t)",
+                ['p' => $playbookId, 't' => $text],
+            );
+        }
+    }
+
+    /** @return list<int> leads da fila ainda sem mensagem, colocados há pelo menos N minutos */
+    public function withoutMessage(string $today, int $minimumAgeMinutes): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT q.company_id FROM daily_queue q
+             WHERE q.status = 'pendente' AND q.fila_data <= :hoje
+               AND q.created_at <= NOW() - INTERVAL :minutos MINUTE
+               AND NOT EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = q.company_id)"
+        );
+        $stmt->bindValue('hoje', $today);
+        $stmt->bindValue('minutos', $minimumAgeMinutes, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function directMessagesOpenedToday(string $today): int
+    {
+        return (int) $this->value(
+            "SELECT COUNT(*) FROM lead_events WHERE tipo = 'dm_aberta' AND created_at >= :d",
+            ['d' => $today],
         );
     }
 

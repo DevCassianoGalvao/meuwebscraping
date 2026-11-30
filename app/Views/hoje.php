@@ -36,7 +36,7 @@
 
     <div class="mt-8 mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="section-title !mb-0">Fila do dia</h2>
-        <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp</span>
+        <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp · D DM</span>
     </div>
 
     <div x-show="d.coletando" class="mb-3 space-y-3">
@@ -75,6 +75,7 @@
                         <button type="button" class="btn btn-quiet btn-icon" :aria-expanded="menu === l.id" :aria-label="'Mais ações: ' + l.nome" @click.stop="menu = menu === l.id ? null : l.id"><i x-icon="'ellipsis'" class="text-lg"></i></button>
                         <div x-show="menu === l.id" @click.outside="menu = null" x-transition class="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-line-strong bg-raised p-1 shadow-2xl">
                             <button type="button" class="btn btn-quiet w-full !justify-start" @click="menu = null; abrir(l.id)"><i x-icon="'eye'"></i> Abrir ficha</button>
+                            <button type="button" class="btn btn-quiet w-full !justify-start" x-show="l.instagram" @click="menu = null; gerarDm(l.id)"><i x-icon="'sparkles'"></i> Gerar DM</button>
                             <button type="button" class="btn btn-quiet w-full !justify-start !text-danger" @click="menu = null; descartar(l)"><i x-icon="'trash-2'"></i> Descartar</button>
                         </div>
                     </div>
@@ -88,13 +89,26 @@
 
                 <p class="mt-2 text-sm" x-show="l.oferta"><span class="text-muted">Oferta:</span> <span x-text="l.oferta"></span></p>
 
-                <button type="button" class="mt-1 flex min-h-11 w-full items-center gap-2 text-left text-[13px] text-muted hover:text-txt sm:min-h-9" :aria-expanded="previa === l.id" @click="previa = previa === l.id ? null : l.id">
+                <p x-show="l.escrevendo" class="mt-2 flex items-center gap-2 text-[13px] text-muted"><i x-icon="'loader-circle'" class="animate-spin"></i> Escrevendo a mensagem…</p>
+                <button type="button" x-show="!l.escrevendo" class="mt-1 flex min-h-11 w-full items-center gap-2 text-left text-[13px] text-muted hover:text-txt sm:min-h-9" :aria-expanded="previa === l.id" @click="previa = previa === l.id ? null : l.id">
                     <i x-icon="previa === l.id ? 'chevron-down' : 'chevron-right'"></i>
                     <span class="truncate" x-text="previa === l.id ? 'Mensagem de WhatsApp (edite à vontade)' : l.whatsapp"></span>
                 </button>
                 <div x-show="previa === l.id" x-transition.opacity>
                     <textarea class="input min-h-36" x-model="l.whatsapp" @change="guardar(l)" :aria-label="'Mensagem de WhatsApp para ' + l.nome"></textarea>
                     <p class="mt-1 text-right text-xs tabular-nums" :class="l.whatsapp.length > 600 ? 'text-danger' : 'text-muted'" x-text="l.whatsapp.length + ' / 600'"></p>
+                </div>
+
+                <!-- DM sob demanda -->
+                <div x-show="dmAberta === l.id" class="mt-2 rounded-lg border border-line bg-bg p-3">
+                    <div x-show="gerando === l.id" class="space-y-2"><div class="skeleton h-3 w-full"></div><div class="skeleton h-3 w-3/4"></div></div>
+                    <div x-show="gerando !== l.id">
+                        <textarea class="input min-h-24" x-model="l.dm" :aria-label="'DM para ' + l.nome"></textarea>
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs tabular-nums" :class="d.indicadores.dms_hoje >= 10 ? 'text-warn' : 'text-muted'" x-text="l.dm.length + ' / 400 · DMs hoje: ' + d.indicadores.dms_hoje + ' de 10'"></span>
+                            <a class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(l.instagram)" @click="abrirDm(l.id, l.dm)"><i x-icon="'copy'"></i> Abrir DM</a>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="mt-3 grid grid-cols-2 gap-2 sm:flex">

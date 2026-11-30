@@ -28,6 +28,11 @@ return static function (Router $r): void {
     $r->post('/leads/{id}/desfazer', [TodayController::class, 'undo'], $auth);
     $r->post('/leads/{id}/etapa', [TodayController::class, 'stage'], $auth);
     $r->post('/leads/{id}/nao-contatar', [TodayController::class, 'doNotContact'], $auth);
+    $r->post('/leads/{id}/dm', [TodayController::class, 'directMessage'], $auth);
+    $r->post('/leads/{id}/dm-aberta', [TodayController::class, 'openedDirectMessage'], $auth);
+    $r->post('/leads/{id}/regerar', [TodayController::class, 'rewrite'], $auth);
+    $r->post('/leads/{id}/versao', [TodayController::class, 'restoreVersion'], $auth);
+    $r->post('/leads/{id}/exemplo', [TodayController::class, 'saveExample'], $auth);
     $r->get('/leads', [PageController::class, 'leads'], $auth);
     $r->get('/campanhas', [CampaignController::class, 'index'], $auth);
     $r->get('/campanhas/estado', [CampaignController::class, 'refresh'], $auth);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Ai\AiException;
+use App\Ai\UsageLedger;
 use App\Core\Request;
 use App\Core\Response;
 use App\Repositories\CampaignRepository;
@@ -13,6 +15,7 @@ use App\Services\Apify\SpendLedger;
 use App\Services\LeadActions;
 use App\Services\Settings;
 use App\Services\SettingsCards;
+use App\Services\StrategyWriter;
 use App\Services\ValidationException;
 use App\Services\WhatsAppLink;
 use App\Support\Phone;
@@ -91,10 +94,18 @@ final class TodayController extends Controller
                 'followups' => $extra['followups'] ?? [],
                 'confianca' => (float) $strategy['confianca'],
                 'provider' => $strategy['provider'],
+                'modelo' => $strategy['modelo'],
+                'versao' => (int) $strategy['versao'],
+                'dm' => (string) $strategy['dm'],
                 'whatsapp' => $strategy['whatsapp'],
                 'email_assunto' => $strategy['email_assunto'],
                 'email_corpo' => $strategy['email_corpo'],
             ],
+            'versoes' => array_map(static fn (array $v) => [
+                'versao' => (int) $v['versao'], 'provider' => $v['provider'], 'quando' => $v['created_at'],
+            ], $daily->versions($id)),
+            'ofertas' => StrategyWriter::OFFERS,
+            'ia_disponivel' => $this->container->get(StrategyWriter::class)->apiAvailable(),
             'pipeline' => [
                 'etapa' => $pipeline['etapa'] ?? 'novo',
                 'proxima_acao' => substr((string) ($pipeline['proxima_acao_em'] ?? ''), 0, 10),
@@ -160,6 +171,69 @@ final class TodayController extends Controller
         return $this->act($params, static fn (LeadActions $a, int $id) => $a->doNotContact($id));
     }
 
+    /** @param array<string,string> $params */
+    public function directMessage(Request $request, array $params): Response
+    {
+        return $this->ai(fn (StrategyWriter $writer, int $id) => ['dm' => $writer->directMessage($id)], (int) $params['id']);
+    }
+
+    /** @param array<string,string> $params */
+    public function openedDirectMessage(Request $request, array $params): Response
+    {
+        return $this->act($params, static fn (LeadActions $a, int $id) => $a->openedDirectMessage($id));
+    }
+
+    /** @param array<string,string> $params */
+    public function rewrite(Request $request, array $params): Response
+    {
+        $model = $request->input('sonnet') ? 'claude-sonnet-5-5' : null;
+
+        return $this->ai(function (StrategyWriter $writer, int $id) use ($request, $model): array {
+            $writer->rewrite($id, (string) $request->input('modo', ''), (string) $request->input('oferta', ''), $model);
+
+            return [];
+        }, (int) $params['id']);
+    }
+
+    /** @param array<string,string> $params */
+    public function restoreVersion(Request $request, array $params): Response
+    {
+        return $this->ai(function (StrategyWriter $writer, int $id) use ($request): array {
+            $writer->restore($id, (int) $request->input('versao', 0));
+
+            return [];
+        }, (int) $params['id']);
+    }
+
+    /** @param array<string,string> $params */
+    public function saveExample(Request $request, array $params): Response
+    {
+        return $this->ai(function (StrategyWriter $writer, int $id): array {
+            $writer->saveAsExample($id);
+
+            return [];
+        }, (int) $params['id']);
+    }
+
+    /** @param Closure(StrategyWriter, int): array<string,mixed> $action */
+    private function ai(Closure $action, int $id): Response
+    {
+        // A API pode levar alguns segundos: libera a sessão para as outras requisições.
+        session_write_close();
+        try {
+            if ($this->daily()->isSuppressed($id)) {
+                throw new ValidationException(['lead' => 'Este lead está na lista de supressão.']);
+            }
+            $data = $action($this->container->get(StrategyWriter::class), $id);
+        } catch (ValidationException $e) {
+            return Response::json(['erro' => $e->getMessage(), 'campos' => $e->errors], 422);
+        } catch (AiException $e) {
+            return Response::json(['erro' => $e->getMessage()], 422);
+        }
+
+        return Response::json($data + ['estado' => $this->state()]);
+    }
+
     /**
      * Executa a ação e devolve a fila atualizada.
      *
@@ -197,8 +271,13 @@ final class TodayController extends Controller
             'campanhas_hoje' => array_values(array_column($todays, 'nome')),
             'tem_campanha_ativa' => $active !== [],
             'coletando' => $campaigns->running() + $campaigns->pendingLeadJobs() > 0,
+            'escrevendo' => $campaigns->pendingMessageJobs(),
             'meta' => (int) $cards->value('perfil', 'meta_diaria'),
-            'indicadores' => $daily->stats($today) + ['gasto_apify' => $this->container->get(SpendLedger::class)->spentThisMonthUsd()],
+            'indicadores' => $daily->stats($today) + [
+                'gasto_apify' => $this->container->get(SpendLedger::class)->spentThisMonthUsd(),
+                'gasto_ia' => $this->container->get(UsageLedger::class)->spentThisMonthUsd(),
+                'dms_hoje' => $daily->directMessagesOpenedToday($today),
+            ],
             'leads' => array_map(static fn (array $r) => [
                 'id' => (int) $r['id'],
                 'nome' => $r['nome'],
@@ -212,6 +291,9 @@ final class TodayController extends Controller
                 'numero' => WhatsAppLink::number($r['telefone_celular'], $r['telefone_normalizado']),
                 'incerto' => $r['telefone_celular'] === null,
                 'email' => $r['email'] !== null,
+                'instagram' => $r['instagram'],
+                'dm' => (string) $r['dm'],
+                'escrevendo' => $r['strategy_id'] === null,
                 'oferta' => $r['oferta_estrategia'] ?: $r['oferta'],
                 'whatsapp' => (string) $r['whatsapp'],
                 'confianca' => $r['confianca'] === null ? null : (float) $r['confianca'],

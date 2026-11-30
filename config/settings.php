@@ -18,7 +18,8 @@ return [
         'obrigatorios' => ['anthropic_key'],
         'campos' => [
             'gerador' => ['rotulo' => 'Gerador de mensagens', 'tipo' => 'lista', 'padrao' => 'mcp', 'largo' => true,
-                'opcoes' => ['mcp' => 'Assinatura (tarefa agendada via MCP)', 'api' => 'API']],
+                'opcoes' => ['mcp' => 'Assinatura (tarefa agendada via MCP)', 'api' => 'API'],
+                'ajuda' => 'O conector MCP entra na Fase 3. Até lá, com a chave preenchida, a API escreve as mensagens.'],
             'anthropic_key' => ['rotulo' => 'Chave da API da Anthropic', 'tipo' => 'segredo', 'largo' => true,
                 'ajuda' => 'Usada no Gerar DM, no Regerar e quando a tarefa agendada falha. O botão Testar faz uma chamada paga (frações de centavo).'],
             'modelo' => ['rotulo' => 'Modelo da API', 'tipo' => 'lista', 'padrao' => $models['padrao'], 'opcoes' => $modelOptions],

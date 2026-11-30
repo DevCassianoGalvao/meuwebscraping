@@ -19,11 +19,15 @@ document.addEventListener('alpine:init', () => {
     aberta: false,
     ficha: null,
     aba: 'WhatsApp',
+    dmAberta: null,
+    gerando: null,
+    reescrevendo: false,
+    usarSonnet: false,
 
     init() {
       // Enquanto coleta, atualiza sozinho (sem atrapalhar quem está editando).
       setInterval(() => {
-        if (this.d.coletando && !this.aberta && this.previa === null && !document.hidden) this.atualizar();
+        if ((this.d.coletando || this.d.escrevendo) && !this.aberta && this.previa === null && !document.hidden) this.atualizar();
       }, 20000);
     },
 
@@ -43,10 +47,17 @@ document.addEventListener('alpine:init', () => {
         { rotulo: 'Leads hoje', valor: i.na_fila, extra: i.faixa_a + ' na faixa A', icone: 'users' },
         { rotulo: 'Abordados', valor: i.abordados, extra: 'hoje', icone: 'send' },
         { rotulo: 'Respostas', valor: i.respostas, extra: 'nos últimos 7 dias', icone: 'message-circle' },
-        { rotulo: 'Gasto do mês', valor: 'US$ ' + i.gasto_apify.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), extra: 'Apify', icone: 'target' },
+        { rotulo: 'Gasto do mês', valor: this.usd(i.gasto_apify + i.gasto_ia), extra: 'Apify ' + this.usd(i.gasto_apify) + ' · IA ' + this.usd(i.gasto_ia), icone: 'target' },
       ];
     },
 
+    usd(v) { return 'US$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+    perfil(arroba) { return 'https://www.instagram.com/' + encodeURIComponent(arroba || '') + '/'; },
+    autor(e) {
+      if (e.provider === 'template') return 'modelo do playbook';
+      if (e.provider === 'api') return 'API do Claude' + (e.modelo ? ' (' + e.modelo.replace('claude-', '') + ')' : '');
+      return e.provider;
+    },
     corFaixa(f) { return f === 'A' ? 'badge-ok' : f === 'B' ? 'badge-warn' : 'badge-off'; },
     sinal(c) { return SINAIS[c] || c; },
     nota(v) { return v.toLocaleString('pt-BR', { minimumFractionDigits: 1 }); },
@@ -55,7 +66,7 @@ document.addEventListener('alpine:init', () => {
     wa(numero, texto) { return 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : ''); },
     naFila(id) { return this.d.leads.find((l) => l.id === id) || null; },
     descrever(h) {
-      const nomes = { whatsapp_aberto: 'WhatsApp aberto', enviei: 'Mensagem enviada por WhatsApp', descartado: 'Descartado', desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar' };
+      const nomes = { dm_aberta: 'DM copiada e perfil aberto', whatsapp_aberto: 'WhatsApp aberto', enviei: 'Mensagem enviada por WhatsApp', descartado: 'Descartado', desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar' };
       if (h.tipo === 'etapa_alterada') {
         const n = Object.fromEntries(ETAPAS);
         return 'Etapa: ' + (n[h.dados.de] || h.dados.de) + ' → ' + (n[h.dados.para] || h.dados.para);
@@ -154,6 +165,64 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
+    /* Chamadas de IA: devolvem { estado, ... }. */
+    async pedirIa(path, body) {
+      try {
+        const data = await window.api(path, body);
+        this.d = data.estado;
+        return data;
+      } catch (e) {
+        window.toast(Object.values(e.campos || {})[0] || e.message);
+        return null;
+      }
+    },
+    async recarregarFicha(id) {
+      const ficha = await window.api('/leads/' + id);
+      if (this.aberta && this.ficha?.id === id) this.ficha = ficha;
+    },
+
+    async gerarDm(id) {
+      if (this.gerando !== null) return;
+      this.gerando = id;
+      if (!this.aberta) this.dmAberta = id;
+      const data = await this.pedirIa('/leads/' + id + '/dm', {});
+      this.gerando = null;
+      if (!data) { if (this.dmAberta === id) this.dmAberta = null; return; }
+      if (this.ficha?.id === id) await this.recarregarFicha(id);
+    },
+    /* O link abre o perfil; aqui o texto é copiado e o clique registrado. */
+    abrirDm(id, texto) {
+      navigator.clipboard?.writeText(texto)
+        .then(() => window.toast('Texto copiado. Cole na conversa do Instagram.'))
+        .catch(() => window.toast('Não consegui copiar. Selecione o texto e copie à mão.'));
+      this.chamar('/leads/' + id + '/dm-aberta', {});
+    },
+
+    async regerar(modo, oferta) {
+      if (this.reescrevendo || (modo === 'oferta' && !oferta)) return;
+      const id = this.ficha.id;
+      this.reescrevendo = true;
+      window.toast('Escrevendo uma nova versão…');
+      /* Guarda o que está na tela, para a nova versão partir dele. */
+      await this.salvarMensagens(true);
+      const data = await this.pedirIa('/leads/' + id + '/regerar', { modo, oferta: oferta || '', sonnet: this.usarSonnet });
+      this.reescrevendo = false;
+      if (data) {
+        await this.recarregarFicha(id);
+        window.toast('Nova versão pronta.');
+      }
+    },
+    async restaurar(versao) {
+      const id = this.ficha.id;
+      if (versao !== this.ficha.estrategia.versao && await this.pedirIa('/leads/' + id + '/versao', { versao })) {
+        await this.recarregarFicha(id);
+      }
+    },
+    async guardarExemplo() {
+      await this.salvarMensagens(true);
+      if (await this.pedirIa('/leads/' + this.ficha.id + '/exemplo', {})) window.toast('Exemplo salvo no playbook.');
+    },
+
     atalho(ev) {
       if (ev.key === 'Escape') {
         if (this.menu !== null) this.menu = null;
@@ -176,6 +245,8 @@ document.addEventListener('alpine:init', () => {
       if (k === 'w' && l.numero) {
         window.open(this.wa(l.numero, l.whatsapp), '_blank', 'noopener,noreferrer');
         this.abriu(l);
+      } else if (k === 'd' && l.instagram) {
+        this.gerarDm(l.id);
       } else if (k === 'enter' && ev.target === document.body && !this.aberta) {
         this.abrir(l.id);
       }

@@ -14,13 +14,17 @@ use RuntimeException;
 /**
  * Rotina dos dias úteis, chamada pelo cron a cada poucos minutos. Cada etapa roda uma vez por dia:
  *  1. no horário configurado, dispara a coleta das campanhas do dia;
- *  2. a partir das 07:30, com a coleta terminada, monta a fila e escreve as mensagens;
+ *  2. a partir das 07:30, com a coleta terminada, monta a fila e pede as mensagens;
+ *  2b. plano B: a partir das 07:55, lead ainda sem mensagem recebe o modelo do playbook;
  *  3. a partir das 08:00, envia o aviso "leads prontos" (às 08:30 no máximo, pronto ou não).
  */
 final class DailyRoutine
 {
     private const BUILD_AT = '07:30';
+    private const FALLBACK_AT = '07:55';
     private const EMAIL_AT = '08:00';
+    /** No plano B, a API tem alguns minutos para responder antes de o modelo assumir. */
+    private const FALLBACK_AGE_MINUTES = 5;
     private const GIVE_UP_WAITING_AT = '08:30';
 
     public function __construct(
@@ -32,6 +36,7 @@ final class DailyRoutine
         private readonly SettingsCards $cards,
         private readonly MailTransport $mail,
         private readonly AuditLogRepository $audit,
+        private readonly StrategyWriter $writer,
     ) {
     }
 
@@ -79,7 +84,20 @@ final class DailyRoutine
             }
         }
 
-        if (!$sent && $time >= self::EMAIL_AT) {
+        $late = $time >= self::GIVE_UP_WAITING_AT;
+        if ($time >= self::FALLBACK_AT) {
+            $missing = $this->daily->withoutMessage($today, $late ? 0 : self::FALLBACK_AGE_MINUTES);
+            foreach ($missing as $companyId) {
+                $this->writer->writeTemplate($companyId);
+            }
+            if ($missing !== []) {
+                $done[] = 'plano B: ' . count($missing) . ' mensagem(ns) pelo modelo do playbook';
+            }
+        }
+        // O aviso espera as mensagens, mas não passa das 08:30.
+        $unwritten = $this->daily->withoutMessage($today, 0) !== [];
+
+        if (!$sent && $time >= self::EMAIL_AT && ($late || !$unwritten)) {
             $this->settings->set('rotina.email', $today);
             $done[] = $this->notify($today, $userEmail, $active, $waiting);
         }
@@ -114,11 +132,17 @@ final class DailyRoutine
         if ((string) $smtp['host'] === '' || (string) $smtp['senha'] === '') {
             return 'aviso das 8h não enviado: SMTP não configurado';
         }
-        $ready = count($this->daily->queue($today));
+        $queue = $this->daily->queue($today);
+        $ready = count($queue);
+        $by = array_count_values(array_filter(array_column($queue, 'provider')));
+        $writers = array_filter([
+            isset($by['api']) ? "{$by['api']} pela API do Claude" : null,
+            isset($by['template']) ? "{$by['template']} pelo modelo do playbook" : null,
+        ]);
         $subject = $ready === 1 ? '1 lead pronto para hoje' : "{$ready} leads prontos para hoje";
         $link = (string) $this->cards->value('coleta', 'url_publica');
         $body = "Bom dia!\n\n{$subject}.\nCampanhas de hoje: " . implode(', ', array_column($campaigns, 'nome')) . ".\n"
-            . "Mensagens escritas por: modelo do playbook.\n"
+            . ($writers === [] ? '' : 'Mensagens: ' . implode(' e ', $writers) . ".\n")
             . ($waiting ? "\nAtenção: parte da coleta ainda não terminou; os leads entram na fila quando ficar pronta.\n" : '')
             . ($ready === 0 ? "\nA fila está vazia. Confira os bairros e o gasto em Campanhas.\n" : '')
             . ($link !== '' ? "\nFila do dia: {$link}\n" : '');

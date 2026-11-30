@@ -22,7 +22,7 @@ final class TemplateProvider implements AiProvider
         return 'template';
     }
 
-    public function write(array $lead): array
+    public function write(array $lead, array $options = []): array
     {
         $company = $lead['empresa'];
         $playbook = $lead['playbook'];

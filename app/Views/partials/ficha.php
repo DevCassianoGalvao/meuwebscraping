@@ -72,15 +72,17 @@
                                 <div><p class="text-[13px] text-muted">Resumo para você</p><p class="break-words" x-text="ficha.estrategia.resumo"></p></div>
                                 <div><p class="text-[13px] text-muted">Ângulo</p><p x-text="ficha.estrategia.angulo"></p></div>
                                 <div x-show="ficha.estrategia.objecoes.length"><p class="text-[13px] text-muted">Objeções prováveis</p><ul class="list-disc pl-5"><template x-for="o in ficha.estrategia.objecoes" :key="o"><li x-text="o"></li></template></ul></div>
-                                <p class="text-[13px] text-muted" x-text="'Confiança ' + Math.round(ficha.estrategia.confianca * 100) + '% · escrita por: ' + (ficha.estrategia.provider === 'template' ? 'modelo do playbook' : ficha.estrategia.provider)"></p>
+                                <div x-show="ficha.estrategia.fatos.length"><p class="text-[13px] text-muted">Fatos citados, conferidos nas evidências</p>
+                                    <ul class="mt-1 space-y-1"><template x-for="f in ficha.estrategia.fatos" :key="f"><li class="flex gap-2"><i x-icon="'check'" class="mt-1 text-ok"></i><span class="break-words" x-text="f"></span></li></template></ul></div>
+                                <p class="text-[13px] text-muted" x-text="'Confiança ' + Math.round(ficha.estrategia.confianca * 100) + '% · escrita por: ' + autor(ficha.estrategia)"></p>
                             </div>
                         </section>
 
                         <section>
                             <h3 class="section-title">Mensagens</h3>
                             <div class="flex overflow-x-auto border-b border-line" role="tablist">
-                                <template x-for="a in ['WhatsApp', 'E-mail', 'Follow-ups']" :key="a">
-                                    <button type="button" role="tab" class="tab" :class="aba === a && 'tab-active'" :aria-selected="aba === a" x-text="a" @click="aba = a"></button>
+                                <template x-for="a in ['WhatsApp', 'E-mail', 'DM', 'Follow-ups']" :key="a">
+                                    <button type="button" role="tab" class="tab" x-show="a !== 'DM' || ficha.instagram" :class="aba === a && 'tab-active'" :aria-selected="aba === a" x-text="a" @click="aba = a"></button>
                                 </template>
                             </div>
                             <div x-show="aba === 'WhatsApp'" class="pt-3">
@@ -97,7 +99,39 @@
                                     <li class="rounded-lg border border-line p-3 text-sm"><p class="mb-1 text-[13px] text-muted" x-text="'Dia ' + f.dia + ' · ' + (f.canal === 'email' ? 'E-mail' : 'WhatsApp')"></p><p class="whitespace-pre-line" x-text="f.texto"></p></li>
                                 </template>
                             </ol>
-                            <div x-show="aba !== 'Follow-ups'" class="mt-3 flex justify-end"><button type="button" class="btn btn-ghost" @click="salvarMensagens()">Salvar mensagens</button></div>
+                            <div x-show="aba === 'DM'" class="pt-3">
+                                <p x-show="!ficha.estrategia.dm && gerando !== ficha.id" class="mb-3 text-sm text-muted">A DM nunca é gerada sozinha. Peça quando quiser.</p>
+                                <div x-show="gerando === ficha.id" class="mb-3 space-y-2"><div class="skeleton h-3 w-full"></div><div class="skeleton h-3 w-2/3"></div></div>
+                                <textarea x-show="ficha.estrategia.dm" class="input min-h-28" x-model="ficha.estrategia.dm" aria-label="DM do Instagram"></textarea>
+                                <p x-show="ficha.estrategia.dm" class="mt-1 text-right text-xs text-muted tabular-nums" x-text="ficha.estrategia.dm.length + ' / 400 · DMs hoje: ' + d.indicadores.dms_hoje + ' de 10'"></p>
+                                <div class="mt-2 flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-ghost" :disabled="gerando !== null" @click="gerarDm(ficha.id)"><i x-icon="'sparkles'"></i><span x-text="ficha.estrategia.dm ? 'Gerar outra' : 'Gerar DM'"></span></button>
+                                    <a x-show="ficha.estrategia.dm" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(ficha.instagram)" @click="abrirDm(ficha.id, ficha.estrategia.dm)"><i x-icon="'copy'"></i> Abrir DM</a>
+                                </div>
+                            </div>
+                            <div x-show="aba === 'WhatsApp' || aba === 'E-mail'" class="mt-3 flex flex-wrap justify-end gap-2">
+                                <button type="button" class="btn btn-quiet" x-show="aba === 'WhatsApp'" @click="guardarExemplo()" title="A IA passa a usar esta mensagem como referência neste playbook"><i x-icon="'thumbs-up'"></i> Salvar como exemplo</button>
+                                <button type="button" class="btn btn-ghost" @click="salvarMensagens()">Salvar mensagens</button>
+                            </div>
+
+                            <div x-show="aba === 'WhatsApp' || aba === 'E-mail'" class="mt-4 space-y-2 border-t border-line pt-4">
+                                <p x-show="!ficha.ia_disponivel" class="text-[13px] text-muted">Para reescrever com IA, cole a chave da Anthropic em <a class="text-accent-light underline" href="<?= e(url('/configuracoes')) ?>#cartao-ia">Configurações</a>.</p>
+                                <div x-show="ficha.ia_disponivel" class="flex flex-wrap items-center gap-2">
+                                    <button type="button" class="btn btn-ghost" :disabled="reescrevendo" @click="regerar('angulo')"><i x-icon="'refresh-cw'" :class="reescrevendo && 'animate-spin'"></i> Outro ângulo</button>
+                                    <button type="button" class="btn btn-ghost" :disabled="reescrevendo" @click="regerar('curta')"><i x-icon="'scissors'"></i> Encurtar</button>
+                                    <button type="button" class="btn btn-ghost" :disabled="reescrevendo" @click="regerar('formal')"><i x-icon="'briefcase'"></i> Mais formal</button>
+                                    <select class="input !w-auto" aria-label="Trocar oferta principal" :disabled="reescrevendo" @change="regerar('oferta', $event.target.value); $event.target.selectedIndex = 0">
+                                        <option value="">Trocar oferta…</option>
+                                        <template x-for="o in ficha.ofertas" :key="o"><option :value="o" x-text="o"></option></template>
+                                    </select>
+                                    <label class="flex min-h-11 items-center gap-2 text-sm text-muted"><input type="checkbox" class="check" x-model="usarSonnet"> Usar Sonnet (custa mais)</label>
+                                </div>
+                                <label class="label" x-show="ficha.versoes.length > 1">Versões
+                                    <select class="input" @change="restaurar(Number($event.target.value))">
+                                        <template x-for="v in ficha.versoes" :key="v.versao"><option :value="v.versao" :selected="v.versao === ficha.estrategia.versao" x-text="'Versão ' + v.versao + ' · ' + dataHora(v.quando) + (v.versao === ficha.estrategia.versao ? ' (atual)' : '')"></option></template>
+                                    </select>
+                                </label>
+                            </div>
                         </section>
                     </div>
                 </template>

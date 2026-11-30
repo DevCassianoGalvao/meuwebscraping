@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use App\Ai\ClaudeClient;
+use App\Ai\UsageLedger;
 use App\Core\Container;
 use App\Repositories\DailyRepository;
 use App\Services\Apify\ApifyApi;
@@ -17,14 +19,20 @@ use App\Services\LeadActions;
 use App\Services\Mail\MailTransport;
 use App\Services\Settings;
 use App\Services\SettingsCards;
+use App\Services\StrategyWriter;
 use App\Services\ValidationException;
 use App\Sources\ContactSource;
 use App\Sources\Web\PageFetcher;
 use App\Sources\WebsiteContacts;
 use App\Support\Link;
 use DateTimeImmutable;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ClaudeFake;
 use Tests\Support\FakeApify;
 use Tests\Support\FakeFetcher;
 use Tests\Support\FakeMail;
@@ -54,7 +62,7 @@ final class DailyRoutineTest extends TestCase
         }
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
         foreach (['daily_queue', 'strategies', 'outreach', 'lead_events', 'jobs', 'raw_payloads', 'apify_runs', 'searches', 'settings',
-            'audit_log', 'signals', 'scores', 'pipeline', 'social_profiles', 'companies', 'suppression', 'campaigns'] as $table) {
+            'audit_log', 'ai_usage', 'playbook_examples', 'signals', 'scores', 'pipeline', 'social_profiles', 'companies', 'suppression', 'campaigns'] as $table) {
             $this->pdo->exec("TRUNCATE {$table}");
         }
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -178,6 +186,100 @@ final class DailyRoutineTest extends TestCase
         self::assertNotContains($b, array_map('intval', array_column($daily->queue($today), 'id')));
         $this->expectException(ValidationException::class);
         $actions->openedWhatsApp($b);
+    }
+
+    /** Liga a API com respostas de mentira. */
+    private function withClaude(Response ...$responses): void
+    {
+        $this->c->get(SettingsCards::class)->save('ia', ['anthropic_key' => 'sk-ant-teste']);
+        $this->c->set(ClaudeClient::class, static fn (Container $c) => new ClaudeClient(
+            new Client(['handler' => HandlerStack::create(new MockHandler($responses))]),
+            $c->get(SettingsCards::class), $c->get(UsageLedger::class), require BASE_PATH . '/config/models.php',
+        ));
+    }
+
+    private static function reply(string $whatsapp): Response
+    {
+        return ClaudeFake::reply(ClaudeFake::strategy(['whatsapp' => $whatsapp, 'fatos_citados' => []]));
+    }
+
+    public function test_rotina_escreve_pela_api_as_0730(): void
+    {
+        $this->withClaude(self::reply('Oi! Texto da API. Posso mandar exemplos?'));
+        $this->at('06:00');
+        $this->work();
+        $this->at('07:30');
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status = 'pendente'"));
+        $this->work();
+        $this->at('08:00');
+
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM strategies WHERE provider = 'api' AND modelo = 'claude-haiku-5-5'"));
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM ai_usage WHERE custo_usd > 0'));
+        self::assertStringContainsString('1 pela API do Claude', $this->mail->sent[0]['body']);
+    }
+
+    public function test_api_fora_do_ar_cai_no_modelo_apos_tres_tentativas(): void
+    {
+        $this->withClaude(new Response(529), new Response(529), new Response(529));
+        $this->at('06:00');
+        $this->work();
+        $this->at('07:30');
+        $this->work();
+
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM strategies WHERE provider = 'template'"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status = 'falhou'"));
+    }
+
+    public function test_plano_b_e_aviso_das_0830_quando_o_worker_nao_escreve(): void
+    {
+        $this->withClaude();
+        $this->at('06:00');
+        $this->work();
+        $this->at('07:30');
+        $this->at('08:00');
+        self::assertCount(0, $this->mail->sent, 'espera a API enquanto há tempo');
+
+        $this->at('08:30');
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM strategies WHERE provider = 'template'"));
+        self::assertStringContainsString('1 pelo modelo do playbook', $this->mail->sent[0]['body']);
+    }
+
+    public function test_regerar_versoes_dm_e_exemplo(): void
+    {
+        $this->c->get(CampaignRunner::class)->run($this->campaign);
+        $this->work();
+        $daily = $this->c->get(DailyRepository::class);
+        $id = $this->scalar('SELECT company_id FROM scores ORDER BY total DESC LIMIT 1');
+        $this->pdo->exec("INSERT IGNORE INTO playbooks (slug, nome) VALUES ('teste-exemplo', 'Teste')");
+        $playbook = $this->scalar("SELECT id FROM playbooks WHERE slug = 'teste-exemplo'");
+        $this->pdo->exec("UPDATE scores SET playbook_id = {$playbook} WHERE company_id = {$id}");
+        $this->pdo->exec("UPDATE companies SET instagram = 'clinica' WHERE id = {$id}");
+        $this->withClaude(
+            self::reply('Versão nova. Posso mandar?'),
+            ClaudeFake::reply(['dm' => 'Oi! Posso mandar 2 exemplos?']),
+        );
+        $writer = $this->c->get(StrategyWriter::class);
+        $writer->writeTemplate($id);
+
+        $writer->rewrite($id, 'curta');
+        self::assertSame([2, 1], array_map('intval', array_column($daily->versions($id), 'versao')));
+        self::assertSame('Versão nova. Posso mandar?', $daily->latestStrategy($id)['whatsapp']);
+
+        self::assertSame('Oi! Posso mandar 2 exemplos?', $writer->directMessage($id));
+        self::assertSame('Oi! Posso mandar 2 exemplos?', $daily->latestStrategy($id)['dm']);
+        $this->c->get(LeadActions::class)->openedDirectMessage($id);
+        self::assertSame(1, $daily->directMessagesOpenedToday(date('Y-m-d')));
+
+        $writer->restore($id, 1);
+        self::assertSame(3, (int) $daily->latestStrategy($id)['versao']);
+        self::assertSame('template', $daily->latestStrategy($id)['provider']);
+
+        $writer->saveAsExample($id);
+        $writer->saveAsExample($id);
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM playbook_examples'));
+
+        $this->expectException(ValidationException::class);
+        $writer->rewrite($id, 'oferta', 'Oferta inventada');
     }
 
     public function test_varredura_por_bairro_libera_quem_falhou_e_respeita_o_teto(): void

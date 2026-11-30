@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Ai\AiProvider;
 use App\Ai\AnthropicConnectionTest;
+use App\Ai\ClaudeApiProvider;
+use App\Ai\ClaudeClient;
 use App\Ai\TemplateProvider;
+use App\Ai\UsageLedger;
 use App\Core\Auth;
 use App\Core\Container;
 use App\Core\Database;
@@ -20,6 +22,7 @@ use App\Repositories\PdoAuditLogRepository;
 use App\Repositories\PdoMcpTokenRepository;
 use App\Repositories\PdoSettingsRepository;
 use App\Repositories\PdoSuppressionRepository;
+use App\Repositories\PdoUsageLedger;
 use App\Repositories\PlaybookRepository;
 use App\Repositories\SettingsRepository;
 use App\Repositories\SuppressionRepository;
@@ -44,6 +47,7 @@ use App\Services\Jobs\DiagnoseJob;
 use App\Services\Jobs\EnrichContactsJob;
 use App\Services\Jobs\JobQueue;
 use App\Services\Jobs\PdoJobQueue;
+use App\Services\Jobs\StrategyJob;
 use App\Services\Jobs\Worker;
 use App\Services\LeadActions;
 use App\Services\LeadImporter;
@@ -57,6 +61,7 @@ use App\Services\Scoring;
 use App\Services\Searches;
 use App\Services\Settings;
 use App\Services\SettingsCards;
+use App\Services\StrategyWriter;
 use App\Services\Suppression;
 use App\Sources\ApifyConnectionTest;
 use App\Sources\ContactSource;
@@ -184,6 +189,7 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
         $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(JobQueue::class), $c->get('apify.config'),
         new GoogleMapsSource($c->get(Link::class)), $c->get(LeadImporter::class),
     ),
+    'ai.strategy' => static fn () => new StrategyJob($c->get(StrategyWriter::class)),
     'enrich.contacts' => static fn () => new EnrichContactsJob(
         $c->get(CompanyRepository::class), $c->get(ContactSource::class), $c->get(JobQueue::class),
     ),
@@ -198,10 +204,19 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
 $c->set(SpendLedger::class, static fn (Container $c) => $c->get(CollectionRepository::class));
 $c->set(MailTransport::class, static fn () => new PhpMailerTransport());
 $c->set(DailyRepository::class, static fn (Container $c) => new DailyRepository($c->get(PDO::class)));
-// Mensagens: por enquanto, o modelo do playbook. A IA entra no prompt 7.
-$c->set(AiProvider::class, static fn () => new TemplateProvider(require BASE_PATH . '/config/templates.php'));
+// Mensagens: API da Anthropic, com o modelo do playbook de reserva.
+$c->set(UsageLedger::class, static fn (Container $c) => new PdoUsageLedger($c->get(PDO::class)));
+$c->set(ClaudeClient::class, static fn (Container $c) => new ClaudeClient(
+    new Client(), $c->get(SettingsCards::class), $c->get(UsageLedger::class), require BASE_PATH . '/config/models.php',
+));
+$c->set(ClaudeApiProvider::class, static fn (Container $c) => new ClaudeApiProvider($c->get(ClaudeClient::class)));
+$c->set(TemplateProvider::class, static fn () => new TemplateProvider(require BASE_PATH . '/config/templates.php'));
+$c->set(StrategyWriter::class, static fn (Container $c) => new StrategyWriter(
+    $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(SettingsCards::class),
+    $c->get(ClaudeClient::class), $c->get(ClaudeApiProvider::class), $c->get(TemplateProvider::class),
+));
 $c->set(QueueBuilder::class, static fn (Container $c) => new QueueBuilder(
-    $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(AiProvider::class), $c->get(SettingsCards::class),
+    $c->get(DailyRepository::class), $c->get(StrategyWriter::class), $c->get(JobQueue::class),
 ));
 $c->set(LeadActions::class, static fn (Container $c) => new LeadActions(
     $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(Suppression::class), $c->get(AuditLogRepository::class),
@@ -213,7 +228,7 @@ $c->set(CampaignRunner::class, static fn (Container $c) => new CampaignRunner(
 $c->set(DailyRoutine::class, static fn (Container $c) => new DailyRoutine(
     $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),
     $c->get(DailyRepository::class), $c->get(Settings::class), $c->get(SettingsCards::class),
-    $c->get(MailTransport::class), $c->get(AuditLogRepository::class),
+    $c->get(MailTransport::class), $c->get(AuditLogRepository::class), $c->get(StrategyWriter::class),
 ));
 
 return $c;

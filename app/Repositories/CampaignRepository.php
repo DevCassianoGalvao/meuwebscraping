@@ -111,6 +111,13 @@ final class CampaignRepository
         return (int) $stmt->fetchColumn();
     }
 
+    public function pendingMessageJobs(): int
+    {
+        return (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status IN ('pendente', 'executando') AND executar_em <= NOW()"
+        )->fetchColumn();
+    }
+
     public function pendingLeadJobs(): int
     {
         return (int) $this->pdo->query(

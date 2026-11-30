@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Ai\AiProvider;
-use App\Repositories\CompanyRepository;
 use App\Repositories\DailyRepository;
+use App\Services\Jobs\JobQueue;
 
-/** Monta a fila de uma campanha: aplica os filtros, limita ao volume do dia e escreve as mensagens. */
+/** Monta a fila de uma campanha: aplica os filtros, limita ao volume do dia e pede as mensagens. */
 final class QueueBuilder
 {
     private const WEAK_SITE = ['sem_site', 'site_e_rede_social', 'site_fraco'];
 
     public function __construct(
         private readonly DailyRepository $daily,
-        private readonly CompanyRepository $companies,
-        private readonly AiProvider $writer,
-        private readonly SettingsCards $cards,
+        private readonly StrategyWriter $writer,
+        private readonly JobQueue $jobs,
     ) {
     }
 
@@ -42,47 +40,21 @@ final class QueueBuilder
             if (!self::passes($company, $filters)) {
                 continue;
             }
-            $this->write((int) $company['id']);
-            $this->daily->enqueue((int) $company['id'], $id, $date);
+            $companyId = (int) $company['id'];
+            $this->daily->enqueue($companyId, $id, $date);
+            // Com chave da API, escrever vira job; sem chave, o modelo escreve na hora.
+            // O conector MCP (Fase 3) ainda não existe, então a API vale para os dois geradores.
+            if ($this->daily->latestStrategy($companyId) === null) {
+                if ($this->writer->apiAvailable()) {
+                    $this->jobs->push('ai.strategy', ['company_id' => $companyId], 0, 2);
+                } else {
+                    $this->writer->writeTemplate($companyId);
+                }
+            }
             $added++;
         }
 
         return $added;
-    }
-
-    /** Escreve a primeira versão das mensagens, se o lead ainda não tiver nenhuma. */
-    public function write(int $companyId): void
-    {
-        if ($this->daily->latestStrategy($companyId) !== null) {
-            return;
-        }
-        $company = $this->companies->find($companyId);
-        if ($company === null) {
-            return;
-        }
-        $score = $this->daily->score($companyId);
-        $playbooks = array_column($this->companies->activePlaybooks(), null, 'id');
-        $playbook = $playbooks[$score['playbook_id'] ?? 0] ?? null;
-
-        $strategy = $this->writer->write([
-            'empresa' => $company,
-            'sinais' => $this->daily->signalsFor([$companyId])[$companyId] ?? [],
-            'playbook' => $playbook,
-            'perfil' => $this->cards->values('perfil'),
-        ]);
-
-        $this->daily->insertStrategy([
-            'company_id' => $companyId,
-            'playbook_id' => $playbook['id'] ?? null,
-            'versao' => 1,
-            'json_ia' => json_encode($strategy, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            'oferta_principal' => mb_substr($strategy['oferta_principal'], 0, 60),
-            'whatsapp' => $strategy['whatsapp'],
-            'email_assunto' => mb_substr($strategy['email_assunto'], 0, 120),
-            'email_corpo' => $strategy['email_corpo'],
-            'confianca' => $strategy['confianca'],
-            'provider' => $this->writer->name(),
-        ]);
     }
 
     /**

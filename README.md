@@ -49,10 +49,19 @@ APP_PORT=8089 DB_PORT_HOST=3308 docker compose -p mwse2e down -v
 `cron/schedule.php` roda a cada 5 minutos; cada etapa acontece uma vez por dia útil:
 
 1. No horário de *Configurações → Coleta*, dispara as campanhas ativas do dia (um run por bairro, até o limite de lugares).
-2. A partir das 07:30, com a coleta terminada, monta a **Fila do dia** e escreve as mensagens pelo modelo do playbook.
-3. A partir das 08:00, envia o aviso para o e-mail do seu login (no máximo às 08:30, mesmo com coleta pendente).
+2. A partir das 07:30, com a coleta terminada, monta a **Fila do dia** e pede as mensagens: pela API da Anthropic (jobs `ai.strategy`, escritos pelo worker) quando há chave; sem chave, pelo modelo do playbook.
+3. A partir das 07:55, lead que ainda não tem mensagem recebe a do modelo do playbook.
+4. A partir das 08:00, envia o aviso para o e-mail do seu login (no máximo às 08:30, mesmo com pendências).
+
+Para os 30 leads ficarem prontos pela API até 07:55, o `worker.php` precisa rodar a cada 1 a 2 minutos.
 
 Nada é enviado a leads: o WhatsApp abre com o texto pronto e o envio é seu.
+
+## Mensagens com IA
+
+A API escreve em JSON, com o modelo escolhido em *Configurações* (padrão Haiku 5.5) e cache de prompt. O PHP recusa respostas com fato fora das evidências, preço ou tamanho acima do limite, e marca "revisar com atenção" quando vê número desconhecido, mais de uma pergunta ou link. Cada chamada grava o custo em `ai_usage`, e o limite mensal do cartão de IA interrompe novas chamadas.
+
+Na ficha: *Outro ângulo*, *Encurtar*, *Mais formal* e *Trocar oferta* criam uma nova versão (com opção de usar o Sonnet). *Salvar como exemplo* ensina o estilo daquele playbook. A DM do Instagram só é gerada quando você pede.
 
 ## Diagnóstico e score
 

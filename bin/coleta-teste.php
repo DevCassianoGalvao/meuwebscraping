@@ -89,6 +89,45 @@ if ($search['status'] !== 'pronto' || $items === []) {
     exit(1);
 }
 
+// Contatos do site e diagnóstico: processa o que a importação enfileirou.
+echo "Visitando sites e diagnosticando...
+";
+$pdo = $container->get(PDO::class);
+for ($deadline = time() + 600; time() < $deadline; sleep(1)) {
+    $pending = (int) $pdo->query(
+        "SELECT COUNT(*) FROM jobs WHERE tipo IN ('enrich.contacts', 'diagnose') AND status = 'pendente' AND executar_em <= NOW()"
+    )->fetchColumn();
+    if ($pending === 0) {
+        break;
+    }
+    $lock = Lock::acquire(BASE_PATH . '/storage/locks', 'worker');
+    if ($lock !== null) {
+        $worker->run($container->get('config')['worker_limite_segundos']);
+        $lock->release();
+    }
+}
+
+$stmt = $pdo->prepare(
+    'SELECT c.nome, s.faixa, s.total, GROUP_CONCAT(DISTINCT g.codigo ORDER BY g.pontos DESC SEPARATOR ", ") AS sinais
+     FROM raw_payloads p
+     JOIN apify_runs r ON r.id = p.apify_run_id
+     JOIN companies c ON c.id = p.company_id
+     JOIN scores s ON s.company_id = c.id
+     LEFT JOIN signals g ON g.company_id = c.id
+     WHERE r.search_id = :id GROUP BY c.id, c.nome, s.faixa, s.total ORDER BY s.total DESC'
+);
+$stmt->execute(['id' => $id]);
+echo "
+Faixa Pontos Empresa / sinais
+";
+foreach ($stmt->fetchAll() as $row) {
+    printf("  %s    %3d   %s
+             %s
+", $row['faixa'], $row['total'], $row['nome'], $row['sinais'] ?: '-');
+}
+echo "
+";
+
 $file = BASE_PATH . '/tests/fixtures/google-maps-' . ($raw ? 'bruto.local' : 'real') . '.json';
 file_put_contents($file, json_encode(
     $raw ? $items : FixtureSanitizer::sanitize($items),

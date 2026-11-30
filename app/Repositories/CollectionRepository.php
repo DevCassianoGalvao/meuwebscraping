@@ -119,19 +119,17 @@ final class CollectionRepository implements SpendLedger
         return true;
     }
 
-    /** @param list<array<string,mixed>> $items */
-    public function insertRawPayloads(int $runId, string $source, array $items): void
+    /** @param array<string,mixed> $item */
+    public function insertRawPayload(int $runId, ?int $companyId, string $source, array $item): void
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO raw_payloads (apify_run_id, fonte, payload_json) VALUES (:run, :fonte, :payload)'
-        );
-        foreach ($items as $item) {
-            $stmt->execute([
-                'run' => $runId,
-                'fonte' => $source,
-                'payload' => json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR),
-            ]);
-        }
+        $this->pdo->prepare(
+            'INSERT INTO raw_payloads (apify_run_id, company_id, fonte, payload_json) VALUES (:run, :empresa, :fonte, :payload)'
+        )->execute([
+            'run' => $runId,
+            'empresa' => $companyId,
+            'fonte' => $source,
+            'payload' => json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR),
+        ]);
     }
 
     /** @return list<array<string,mixed>> */

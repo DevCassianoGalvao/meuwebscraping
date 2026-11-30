@@ -10,6 +10,7 @@ use App\Core\Env;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CampaignRepository;
 use App\Repositories\CollectionRepository;
+use App\Repositories\CompanyRepository;
 use App\Repositories\LoginAttemptRepository;
 use App\Repositories\McpTokenRepository;
 use App\Repositories\PdoAuditLogRepository;
@@ -29,23 +30,34 @@ use App\Services\Connection\McpStatusTest;
 use App\Services\Connection\ProfilePreviewTest;
 use App\Services\Connection\SmtpConnectionTest;
 use App\Services\Crypto;
+use App\Services\Diagnosis;
 use App\Services\Jobs\ApifyImportJob;
 use App\Services\Jobs\ApifyPollJob;
 use App\Services\Jobs\ApifyStartJob;
+use App\Services\Jobs\DiagnoseJob;
+use App\Services\Jobs\EnrichContactsJob;
 use App\Services\Jobs\JobQueue;
 use App\Services\Jobs\PdoJobQueue;
 use App\Services\Jobs\Worker;
+use App\Services\LeadImporter;
 use App\Services\LoginThrottle;
 use App\Services\Mail\PhpMailerTransport;
 use App\Services\McpTokens;
 use App\Services\Playbooks;
+use App\Services\Scoring;
 use App\Services\Searches;
 use App\Services\Settings;
 use App\Services\SettingsCards;
 use App\Services\Suppression;
 use App\Sources\ApifyConnectionTest;
+use App\Sources\ContactSource;
 use App\Sources\GoogleMapsSearch;
+use App\Sources\GoogleMapsSource;
 use App\Sources\MetaConnectionTest;
+use App\Sources\Web\PageFetcher;
+use App\Sources\Web\SafePageFetcher;
+use App\Sources\WebsiteContacts;
+use App\Support\Link;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 
@@ -127,6 +139,25 @@ $c->set(Searches::class, static fn (Container $c) => new Searches(
 $c->set(ApifyWebhook::class, static fn (Container $c) => new ApifyWebhook(
     $c->get(SettingsCards::class), $c->get(Settings::class), $c->get(CollectionRepository::class), $c->get(JobQueue::class),
 ));
+// Leads: importação, contatos do site, diagnóstico e score.
+$c->set('diagnosis.rules', static function (Container $c): array {
+    $rules = require BASE_PATH . '/config/diagnosis.php';
+    foreach (['pesos', 'limiares'] as $group) {
+        $rules[$group] = array_replace($rules[$group], (array) $c->get(Settings::class)->getJson("score.{$group}", []));
+    }
+
+    return $rules;
+});
+$c->set(Link::class, static function (): Link {
+    $rules = require BASE_PATH . '/config/diagnosis.php';
+
+    return new Link($rules['dominios_sociais'], $rules['dominios_compartilhados']);
+});
+$c->set(CompanyRepository::class, static fn (Container $c) => new CompanyRepository($c->get(PDO::class)));
+$c->set(LeadImporter::class, static fn (Container $c) => new LeadImporter($c->get(CompanyRepository::class), $c->get(JobQueue::class)));
+$c->set(PageFetcher::class, static fn () => new SafePageFetcher(new Client()));
+$c->set(ContactSource::class, static fn (Container $c) => new WebsiteContacts($c->get(PageFetcher::class), $c->get(Link::class)));
+
 $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::class), [
     'apify.start' => static fn () => new ApifyStartJob(
         $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(ApifyBudget::class),
@@ -138,6 +169,15 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
     ),
     'apify.import' => static fn () => new ApifyImportJob(
         $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(JobQueue::class), $c->get('apify.config'),
+        new GoogleMapsSource($c->get(Link::class)), $c->get(LeadImporter::class),
+    ),
+    'enrich.contacts' => static fn () => new EnrichContactsJob(
+        $c->get(CompanyRepository::class), $c->get(ContactSource::class), $c->get(JobQueue::class),
+    ),
+    'diagnose' => static fn () => new DiagnoseJob(
+        $c->get(CompanyRepository::class),
+        new Diagnosis($c->get('diagnosis.rules'), $c->get(Link::class)),
+        new Scoring($c->get('diagnosis.rules')),
     ),
 ]));
 

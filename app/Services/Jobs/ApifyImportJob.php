@@ -7,11 +7,13 @@ namespace App\Services\Jobs;
 use App\Repositories\CollectionRepository;
 use App\Services\Apify\ApifyApi;
 use App\Services\Apify\ApifyException;
+use App\Services\LeadImporter;
 use App\Sources\GoogleMapsSearch;
+use App\Sources\LeadSource;
 
 /**
- * apify.import: grava uma página do dataset em raw_payloads e enfileira a próxima.
- * A conversão em empresas (com deduplicação) entra no prompt 5.
+ * apify.import: converte uma página do dataset em empresas (sem duplicar), guarda o dado bruto
+ * em raw_payloads e enfileira a próxima.
  */
 final class ApifyImportJob implements JobHandler
 {
@@ -21,6 +23,8 @@ final class ApifyImportJob implements JobHandler
         private readonly ApifyApi $api,
         private readonly JobQueue $queue,
         private readonly array $config,
+        private readonly LeadSource $source,
+        private readonly LeadImporter $importer,
     ) {
     }
 
@@ -48,7 +52,16 @@ final class ApifyImportJob implements JobHandler
             if (!$this->collection->advanceRunItems($runId, $offset, count($items))) {
                 return;
             }
-            $this->collection->insertRawPayloads($runId, 'google_maps', array_map(GoogleMapsSearch::minimize(...), $items));
+            $search = $this->collection->search($searchId) ?? [];
+            foreach ($items as $item) {
+                $item = GoogleMapsSearch::minimize($item);
+                $lead = $this->source->normalize($item, $search);
+                $companyId = $lead === null ? null : $this->importer->import($lead);
+                // Quem pediu para sair não fica guardado, nem como dado bruto.
+                if ($lead === null || $companyId !== null) {
+                    $this->collection->insertRawPayload($runId, $companyId, $this->source->name(), $item);
+                }
+            }
 
             if (!$last) {
                 $this->queue->push('apify.import', ['apify_run_id' => $runId, 'offset' => $offset + $pageSize], 0, 3);

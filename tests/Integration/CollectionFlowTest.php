@@ -13,9 +13,11 @@ use App\Services\Jobs\Worker;
 use App\Services\Searches;
 use App\Services\Settings;
 use App\Services\SettingsCards;
+use App\Sources\Web\PageFetcher;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FakeApify;
+use Tests\Support\FakeFetcher;
 
 /**
  * Fluxo inteiro (busca → run → webhook/polling → importação) no MySQL de verdade, com a Apify falsa.
@@ -42,7 +44,7 @@ final class CollectionFlowTest extends TestCase
     {
         $this->pdo = self::$c->get(PDO::class);
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['jobs', 'raw_payloads', 'apify_runs', 'searches', 'settings', 'audit_log'] as $table) {
+        foreach (['jobs', 'raw_payloads', 'apify_runs', 'searches', 'settings', 'audit_log', 'signals', 'scores', 'pipeline', 'social_profiles', 'companies', 'suppression', 'playbooks'] as $table) {
             $this->pdo->exec("TRUNCATE {$table}");
         }
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -52,6 +54,13 @@ final class CollectionFlowTest extends TestCase
             true,
         ));
         self::$c->set(ApifyApi::class, fn () => $this->api);
+        // Nenhum teste visita a internet.
+        self::$c->set(PageFetcher::class, static fn () => new FakeFetcher([
+            'https://clinica-um.exemplo/' => '<html><body><a href="mailto:oi@clinica-um.exemplo">e</a> Copyright 2019</body></html>',
+        ]));
+        self::$c->set(\App\Sources\ContactSource::class, static fn (Container $c) => new \App\Sources\WebsiteContacts(
+            $c->get(PageFetcher::class), $c->get(\App\Support\Link::class),
+        ));
         // Recria quem guarda referência à API ou a dados em cache.
         self::$c->get(Settings::class)->refresh();
         $this->rebuild();
@@ -71,6 +80,14 @@ final class CollectionFlowTest extends TestCase
     private function work(): void
     {
         self::$c->get(Worker::class)->run(45);
+    }
+
+    /** Roda o worker até não sobrar nada vencido. */
+    private function drain(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->work();
+        }
     }
 
     /** Adianta o relógio dos jobs agendados. */
@@ -105,13 +122,13 @@ final class CollectionFlowTest extends TestCase
 
         $this->api->status = 'SUCCEEDED';
         $this->due();
-        $this->work();
+        $this->drain();
 
         $search = $this->search($id);
         self::assertSame('pronto', $search['status']);
         self::assertSame(3, (int) $search['itens']);
         self::assertEqualsWithDelta(0.0121, (float) $search['custo_usd'], 0.00001);
-        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads'));
+        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads WHERE fonte = "google_maps"'));
         self::assertSame([0, 2], $this->api->offsets);
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE status <> 'concluido'"));
         self::assertSame(1, $this->api->started);
@@ -138,7 +155,7 @@ final class CollectionFlowTest extends TestCase
         $this->work(); // o polling agendado chega depois e não faz nada
 
         self::assertSame('pronto', $this->search($id)['status']);
-        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads'));
+        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads WHERE fonte = "google_maps"'));
         self::assertSame(200, $webhook->receive($query['token'], $body));
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE status = 'pendente'"));
     }
@@ -163,7 +180,51 @@ final class CollectionFlowTest extends TestCase
         $this->work();
 
         self::assertSame('falhou', $this->search($id)['status']);
-        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads'));
+        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads WHERE fonte = "google_maps"'));
+    }
+
+    public function test_importa_enriquece_diagnostica_e_pontua(): void
+    {
+        $this->pdo->exec("INSERT INTO playbooks (slug, nome, palavras_chave, prioridade) VALUES ('saude', 'Saúde', '[\"dentista\"]', 20)");
+        self::$c->get(Searches::class)->createMaps('dentista', 'Nova Friburgo', 'RJ', 20);
+        $this->work();
+        $this->api->status = 'SUCCEEDED';
+        $this->due();
+        $this->drain();
+
+        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM companies'));
+        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM pipeline'));
+        self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM scores WHERE playbook_id IS NOT NULL'));
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE status <> 'concluido'"));
+
+        $first = $this->pdo->query("SELECT * FROM companies WHERE place_id = 'ChIJsimulado0001'")->fetch();
+        self::assertSame('oi@clinica-um.exemplo', $first['email']);
+        self::assertSame('site', $first['email_origem']);
+        self::assertSame('22900000001', $first['telefone_celular']);
+        $codes = $this->pdo->query("SELECT codigo FROM signals WHERE company_id = {$first['id']} ORDER BY codigo")->fetchAll(PDO::FETCH_COLUMN);
+        self::assertSame(['sem_botao_whatsapp', 'sem_instagram', 'site_fraco'], $codes);
+        $score = $this->pdo->query("SELECT * FROM scores WHERE company_id = {$first['id']}")->fetch();
+        // 38 necessidade + 12 capacidade + 20 encaixe + 15 contato
+        self::assertSame([38, 12, 20, 15, 85, 'A'], [(int) $score['necessidade'], (int) $score['capacidade'], (int) $score['encaixe'], (int) $score['contato'], (int) $score['total'], $score['faixa']]);
+    }
+
+    public function test_deduplica_preenche_so_o_vazio_e_respeita_supressao(): void
+    {
+        $importer = self::$c->get(\App\Services\LeadImporter::class);
+        $base = ['nome' => 'Clínica', 'place_id' => 'p1', 'dominio' => 'c.com.br', 'website' => 'https://c.com.br',
+            'telefone_normalizado' => '22999990001', 'fonte' => 'google_maps', 'bairro' => null];
+
+        $id = $importer->import($base);
+        self::assertSame($id, $importer->import(['nome' => 'Outro nome', 'bairro' => 'Centro'] + $base), 'mesmo place_id');
+        self::assertSame($id, $importer->import(['nome' => 'Filial', 'place_id' => 'p2'] + $base), 'mesmo domínio');
+        self::assertSame($id, $importer->import(['nome' => 'Fone', 'place_id' => 'p3', 'dominio' => null, 'website' => null] + $base), 'mesmo telefone');
+
+        $company = self::$c->get(\App\Repositories\CompanyRepository::class)->find($id);
+        self::assertSame(['Clínica', 'p1', 'Centro'], [$company['nome'], $company['place_id'], $company['bairro']]);
+
+        self::$c->get(\App\Services\Suppression::class)->add('+55 22 98888-0000');
+        self::assertNull($importer->import(['nome' => 'Saiu', 'place_id' => 'p9', 'telefone_normalizado' => '22988880000', 'fonte' => 'google_maps']));
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM companies'));
     }
 
     public function test_fila_respeita_agenda_prioridade_e_recupera_job_travado(): void

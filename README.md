@@ -27,7 +27,7 @@ Cole as chaves só na tela do sistema. Em cada cartão, **Testar** salva e testa
 
 ## Coleta e fila
 
-O worker (`cron/worker.php`) processa a tabela `jobs`: `apify.start` → `apify.poll` → `apify.import`. Um job que falha três vezes fica com status `falhou`. Com o "Endereço público do sistema" (Coleta) em HTTPS, a Apify avisa o fim do run pelo webhook; sem ele, o sistema consulta a cada minuto.
+O worker (`cron/worker.php`) processa a tabela `jobs`: `apify.start` → `apify.poll` → `apify.import` → `enrich.contacts` → `diagnose`. Um job que falha três vezes fica com status `falhou`. Com o "Endereço público do sistema" (Coleta) em HTTPS, a Apify avisa o fim do run pelo webhook; sem ele, o sistema consulta a cada minuto.
 
 Busca real de ponta a ponta (gasta crédito; mostra a estimativa antes) que salva a fixture anonimizada:
 
@@ -43,6 +43,10 @@ docker compose -p mwse2e exec app php database/migrate.php
 docker compose -p mwse2e exec -e MWS_INTEGRACAO=1 app vendor/bin/phpunit --testsuite integracao
 APP_PORT=8089 DB_PORT_HOST=3308 docker compose -p mwse2e down -v
 ```
+
+## Diagnóstico e score
+
+Sinais, pesos e limiares ficam em `config/diagnosis.php` (ajustáveis pelas chaves `score.pesos` e `score.limiares` na tabela `settings`). Os contatos vêm do próprio site da empresa: home, até três páginas internas e o Linktree, respeitando o `robots.txt`; Instagram e Facebook nunca são acessados. Sem dado que prove, o sinal não é gerado.
 
 ## CSS
 

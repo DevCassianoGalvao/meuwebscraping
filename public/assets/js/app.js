@@ -18,7 +18,7 @@
   });
 
   let timer;
-  window.toast = function (message) {
+  window.toast = function (message, action) {
     let box = document.getElementById('toast');
     if (!box) {
       box = document.createElement('div');
@@ -27,10 +27,21 @@
       box.setAttribute('aria-live', 'polite');
       document.body.appendChild(box);
     }
-    box.className = 'fixed inset-x-4 bottom-24 z-[60] mx-auto w-fit max-w-md rounded-lg border border-line-strong bg-raised px-4 py-3 text-sm shadow-2xl md:bottom-6';
-    box.textContent = message;
+    box.className = 'fixed inset-x-4 bottom-24 z-[60] mx-auto flex w-fit max-w-md items-center gap-3 rounded-lg border border-line-strong bg-raised py-1.5 pr-2 pl-4 text-sm shadow-2xl md:bottom-6';
+    const text = document.createElement('span');
+    text.className = 'py-1.5';
+    text.textContent = message;
+    box.replaceChildren(text);
+    if (action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-quiet !text-accent-light';
+      button.textContent = action.label;
+      button.addEventListener('click', () => { box.remove(); action.run(); });
+      box.appendChild(button);
+    }
     clearTimeout(timer);
-    timer = setTimeout(() => box.remove(), 4000);
+    timer = setTimeout(() => box.remove(), action ? 8000 : 4000);
   };
 
   /**

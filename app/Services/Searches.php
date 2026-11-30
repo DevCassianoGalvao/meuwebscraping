@@ -18,23 +18,27 @@ final class Searches
     ) {
     }
 
-    /** @return int id da busca */
+    /**
+     * @param string|list<string> $term um ou mais termos; o limite vale para cada um
+     * @return int id da busca
+     */
     public function createMaps(
-        string $term,
+        string|array $term,
         string $city,
         string $uf,
         int $limit,
         ?string $neighborhood = null,
         ?int $campaignId = null,
     ): int {
-        $term = trim($term);
+        $terms = array_values(array_unique(array_filter(array_map('trim', (array) $term))));
+        $term = mb_substr(implode(', ', $terms), 0, 190);
         $city = trim($city);
         $uf = mb_strtoupper(trim($uf));
         $neighborhood = trim((string) $neighborhood) ?: null;
 
         $errors = [];
-        if ($term === '' || mb_strlen($term) > 190) {
-            $errors['termo'] = 'Informe o termo de busca.';
+        if ($terms === [] || count($terms) > 10) {
+            $errors['termo'] = 'Informe de 1 a 10 termos de busca.';
         }
         if ($city === '') {
             $errors['cidade'] = 'Informe a cidade.';
@@ -42,14 +46,14 @@ final class Searches
         if (!preg_match('/^[A-Z]{2}$/', $uf)) {
             $errors['uf'] = 'UF inválida.';
         }
-        if ($limit < 1 || $limit > GoogleMapsSearch::MAX_PLACES) {
+        if ($limit < 1 || $limit * max(1, count($terms)) > GoogleMapsSearch::MAX_PLACES) {
             $errors['limite'] = 'Use um limite entre 1 e ' . GoogleMapsSearch::MAX_PLACES . '.';
         }
         if ($errors !== []) {
             throw new ValidationException($errors);
         }
 
-        return $this->collection->transaction(function () use ($term, $city, $uf, $limit, $neighborhood, $campaignId): int {
+        return $this->collection->transaction(function () use ($term, $terms, $city, $uf, $limit, $neighborhood, $campaignId): int {
             $id = $this->collection->insertSearch([
                 'campaign_id' => $campaignId,
                 'tipo' => 'maps',
@@ -59,9 +63,10 @@ final class Searches
                 'bairro' => $neighborhood,
                 'params_json' => json_encode([
                     'limite' => $limit,
+                    'termos' => $terms,
                     'local' => GoogleMapsSearch::location($city, $uf, $neighborhood),
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                'custo_estimado_usd' => $this->maps->estimateUsd($limit),
+                'custo_estimado_usd' => $this->maps->estimateUsd($limit * count($terms)),
             ]);
             $this->queue->push('apify.start', ['search_id' => $id]);
 

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Ai\AiProvider;
 use App\Ai\AnthropicConnectionTest;
+use App\Ai\TemplateProvider;
 use App\Core\Auth;
 use App\Core\Container;
 use App\Core\Database;
@@ -11,6 +13,7 @@ use App\Repositories\AuditLogRepository;
 use App\Repositories\CampaignRepository;
 use App\Repositories\CollectionRepository;
 use App\Repositories\CompanyRepository;
+use App\Repositories\DailyRepository;
 use App\Repositories\LoginAttemptRepository;
 use App\Repositories\McpTokenRepository;
 use App\Repositories\PdoAuditLogRepository;
@@ -24,12 +27,15 @@ use App\Repositories\UserRepository;
 use App\Services\Apify\ApifyApi;
 use App\Services\Apify\ApifyBudget;
 use App\Services\Apify\ApifyClient;
+use App\Services\Apify\SpendLedger;
 use App\Services\ApifyWebhook;
+use App\Services\CampaignRunner;
 use App\Services\Campaigns;
 use App\Services\Connection\McpStatusTest;
 use App\Services\Connection\ProfilePreviewTest;
 use App\Services\Connection\SmtpConnectionTest;
 use App\Services\Crypto;
+use App\Services\DailyRoutine;
 use App\Services\Diagnosis;
 use App\Services\Jobs\ApifyImportJob;
 use App\Services\Jobs\ApifyPollJob;
@@ -39,11 +45,14 @@ use App\Services\Jobs\EnrichContactsJob;
 use App\Services\Jobs\JobQueue;
 use App\Services\Jobs\PdoJobQueue;
 use App\Services\Jobs\Worker;
+use App\Services\LeadActions;
 use App\Services\LeadImporter;
 use App\Services\LoginThrottle;
+use App\Services\Mail\MailTransport;
 use App\Services\Mail\PhpMailerTransport;
 use App\Services\McpTokens;
 use App\Services\Playbooks;
+use App\Services\QueueBuilder;
 use App\Services\Scoring;
 use App\Services\Searches;
 use App\Services\Settings;
@@ -61,7 +70,7 @@ use App\Support\Link;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 
-define('BASE_PATH', dirname(__DIR__));
+defined('BASE_PATH') || define('BASE_PATH', dirname(__DIR__));
 
 require BASE_PATH . '/vendor/autoload.php';
 
@@ -101,7 +110,11 @@ $c->set(SuppressionRepository::class, static fn (Container $c) => new PdoSuppres
 $c->set(McpTokens::class, static fn (Container $c) => new McpTokens($c->get(McpTokenRepository::class), $c->get(AuditLogRepository::class)));
 $c->set(Suppression::class, static fn (Container $c) => new Suppression($c->get(SuppressionRepository::class), $c->get(AuditLogRepository::class)));
 $c->set(Playbooks::class, static fn (Container $c) => new Playbooks(new PlaybookRepository($c->get(PDO::class)), $c->get(AuditLogRepository::class)));
-$c->set(Campaigns::class, static fn (Container $c) => new Campaigns(new CampaignRepository($c->get(PDO::class)), $c->get(AuditLogRepository::class)));
+$c->set(CampaignRepository::class, static fn (Container $c) => new CampaignRepository($c->get(PDO::class)));
+$c->set(PlaybookRepository::class, static fn (Container $c) => new PlaybookRepository($c->get(PDO::class)));
+$c->set(Campaigns::class, static fn (Container $c) => new Campaigns(
+    $c->get(CampaignRepository::class), $c->get(AuditLogRepository::class), $c->get(PlaybookRepository::class),
+));
 $c->set(SettingsCards::class, static fn (Container $c) => new SettingsCards(
     $c->get(Settings::class),
     $c->get(AuditLogRepository::class),
@@ -180,5 +193,27 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
         new Scoring($c->get('diagnosis.rules')),
     ),
 ]));
+
+// Fila do dia, campanhas e rotina.
+$c->set(SpendLedger::class, static fn (Container $c) => $c->get(CollectionRepository::class));
+$c->set(MailTransport::class, static fn () => new PhpMailerTransport());
+$c->set(DailyRepository::class, static fn (Container $c) => new DailyRepository($c->get(PDO::class)));
+// Mensagens: por enquanto, o modelo do playbook. A IA entra no prompt 7.
+$c->set(AiProvider::class, static fn () => new TemplateProvider(require BASE_PATH . '/config/templates.php'));
+$c->set(QueueBuilder::class, static fn (Container $c) => new QueueBuilder(
+    $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(AiProvider::class), $c->get(SettingsCards::class),
+));
+$c->set(LeadActions::class, static fn (Container $c) => new LeadActions(
+    $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(Suppression::class), $c->get(AuditLogRepository::class),
+));
+$c->set(CampaignRunner::class, static fn (Container $c) => new CampaignRunner(
+    $c->get(CampaignRepository::class), $c->get(Searches::class), $c->get(GoogleMapsSearch::class),
+    $c->get(SpendLedger::class), $c->get(SettingsCards::class), $c->get(AuditLogRepository::class),
+));
+$c->set(DailyRoutine::class, static fn (Container $c) => new DailyRoutine(
+    $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),
+    $c->get(DailyRepository::class), $c->get(Settings::class), $c->get(SettingsCards::class),
+    $c->get(MailTransport::class), $c->get(AuditLogRepository::class),
+));
 
 return $c;

@@ -39,7 +39,8 @@ final class ApifyStartJob implements JobHandler
         }
         $params = json_decode((string) $search['params_json'], true);
         $limit = (int) $params['limite'];
-        $estimate = $this->maps->estimateUsd($limit);
+        $terms = $params['termos'] ?? [$search['termo']];
+        $estimate = $this->maps->estimateUsd($limit * count($terms));
 
         try {
             $remaining = $this->budget->assertFits($estimate);
@@ -51,7 +52,7 @@ final class ApifyStartJob implements JobHandler
             $actor = (string) $this->settings->get('actors.google_maps', $this->config['actors']['google_maps']);
             $run = $this->api->startRun(
                 $actor,
-                $this->maps->input($search['termo'], $params['local'], $limit),
+                $this->maps->input($terms, $params['local'], $limit),
                 $maxCharge,
                 $this->config['run_timeout_segundos'],
                 $this->webhook->url(),

@@ -75,6 +75,8 @@ return [
         'campos' => [
             'nome' => ['rotulo' => 'Nome', 'tipo' => 'texto', 'padrao' => 'Cassiano Galvão'],
             'whatsapp' => ['rotulo' => 'WhatsApp', 'tipo' => 'telefone', 'ajuda' => 'Com DDD.'],
+            'meta_diaria' => ['rotulo' => 'Meta de conversas por dia', 'tipo' => 'number', 'padrao' => '30', 'min' => 1, 'max' => 100, 'inteiro' => true,
+                'ajuda' => 'Sugestão: 20 a 40, para manter o volume humano.'],
             'assinatura' => ['rotulo' => 'Assinatura', 'tipo' => 'area', 'largo' => true,
                 'padrao' => "Cassiano Galvão\ncassianogalvao.com.br"],
             'portfolio' => ['rotulo' => 'Links de portfólio por nicho (um por linha: nicho = link)', 'tipo' => 'area', 'largo' => true],

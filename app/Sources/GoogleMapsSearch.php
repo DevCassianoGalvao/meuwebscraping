@@ -14,11 +14,14 @@ final class GoogleMapsSearch
     {
     }
 
-    /** @return array<string,mixed> */
-    public function input(string $term, string $location, int $limit): array
+    /**
+     * @param string|list<string> $term
+     * @return array<string,mixed>
+     */
+    public function input(string|array $term, string $location, int $limit): array
     {
         return [
-            'searchStringsArray' => [$term],
+            'searchStringsArray' => array_values((array) $term),
             'locationQuery' => $location,
             'maxCrawledPlacesPerSearch' => $limit,
             'language' => 'pt-BR',

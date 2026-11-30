@@ -1,0 +1,137 @@
+<?php /* Ficha do lead: painel lateral sobre a fila. "ficha" é o lead aberto. */ ?>
+<div x-show="aberta" x-transition.opacity class="overlay" @click="fechar()"></div>
+<aside x-show="aberta" class="drawer" role="dialog" aria-modal="true" aria-label="Ficha do lead"
+       x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+       x-transition:leave="transition duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+    <div x-show="aberta && !ficha" class="space-y-3 p-4"><div class="skeleton h-8 w-2/3"></div><div class="skeleton h-24 w-full"></div><div class="skeleton h-40 w-full"></div></div>
+    <template x-if="ficha">
+        <div class="flex h-full flex-col">
+            <header class="flex items-start gap-3 border-b border-line p-4">
+                <span class="badge mt-0.5 size-10 justify-center !px-0 text-base" :class="corFaixa(ficha.score?.faixa)" x-text="ficha.score?.faixa || '?'"></span>
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-lg leading-snug font-semibold break-words" x-text="ficha.nome"></h2>
+                    <p class="text-[13px] text-muted" x-text="[ficha.segmento, [ficha.bairro, ficha.cidade, ficha.uf].filter(Boolean).join(', ')].filter(Boolean).join(' · ')"></p>
+                </div>
+                <button type="button" class="btn btn-quiet btn-icon" aria-label="Fechar ficha" x-ref="fechar" @click="fechar()"><i x-icon="'x'" class="text-xl"></i></button>
+            </header>
+
+            <div class="flex-1 space-y-7 overflow-y-auto p-4">
+                <p x-show="ficha.suprimido" class="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm">Na lista de supressão: não contatar.</p>
+
+                <section>
+                    <h3 class="section-title">Dados</h3>
+                    <dl class="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+                        <div class="flex items-center gap-2"><i x-icon="'phone'" class="text-muted"></i><span class="tabular-nums" x-text="ficha.telefone || 'sem telefone'"></span></div>
+                        <div class="flex min-w-0 items-center gap-2"><i x-icon="'mail'" class="text-muted"></i><span class="truncate" x-text="ficha.email || 'sem e-mail'"></span></div>
+                        <div class="flex items-center gap-2"><i x-icon="'star'" class="text-muted"></i><span x-text="ficha.nota === null ? 'sem avaliações' : nota(ficha.nota) + ' com ' + (ficha.avaliacoes ?? 0) + ' avaliações'"></span></div>
+                        <div class="flex items-center gap-2"><i x-icon="'briefcase'" class="text-muted"></i><span x-text="'Fonte: ' + ficha.fonte"></span></div>
+                    </dl>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <a x-show="ficha.maps_url" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="ficha.maps_url"><i x-icon="'map-pin'"></i> Maps</a>
+                        <a x-show="ficha.site" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="ficha.site"><i x-icon="'globe'"></i> Site</a>
+                        <a x-show="ficha.instagram" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="'https://www.instagram.com/' + encodeURIComponent(ficha.instagram) + '/'"><i x-icon="'at-sign'"></i> Instagram</a>
+                    </div>
+                </section>
+
+                <section>
+                    <h3 class="section-title">Sinais e evidências</h3>
+                    <p x-show="!ficha.sinais.length" class="text-sm text-muted">Nenhum sinal encontrado.</p>
+                    <ul x-show="ficha.sinais.length" class="divide-y divide-line rounded-lg border border-line">
+                        <template x-for="s in ficha.sinais" :key="s.codigo">
+                            <li class="flex items-start justify-between gap-3 p-3">
+                                <div class="min-w-0"><p class="text-sm font-medium first-letter:uppercase" x-text="sinal(s.codigo)"></p><p class="text-[13px] break-words text-muted" x-text="s.evidencia"></p></div>
+                                <span class="badge badge-accent tabular-nums" x-text="'+' + s.pontos"></span>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+
+                <template x-if="ficha.score">
+                    <section>
+                        <h3 class="section-title">Score <span class="text-txt tabular-nums normal-case" x-text="ficha.score.total + ' de 100'"></span></h3>
+                        <div class="space-y-2.5">
+                            <template x-for="p in ficha.score.partes" :key="p[0]">
+                                <div class="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 text-[13px]">
+                                    <span class="text-muted" x-text="p[0]"></span>
+                                    <div class="progress"><span :style="{ width: (p[1] / p[2] * 100) + '%' }"></span></div>
+                                    <span class="text-right tabular-nums" x-text="p[1] + '/' + p[2]"></span>
+                                </div>
+                            </template>
+                        </div>
+                        <p class="mt-2 text-[13px] text-muted" x-show="ficha.score.playbook" x-text="'Playbook: ' + ficha.score.playbook"></p>
+                    </section>
+                </template>
+
+                <p x-show="!ficha.estrategia" class="text-sm text-muted">Este lead ainda não tem mensagem.</p>
+                <template x-if="ficha.estrategia">
+                    <div class="space-y-7">
+                        <section>
+                            <h3 class="section-title">Estratégia</h3>
+                            <div class="space-y-3 rounded-lg border border-line p-3 text-sm">
+                                <div><p class="text-[13px] text-muted">Oferta principal</p><p class="font-medium" x-text="ficha.estrategia.oferta"></p></div>
+                                <div><p class="text-[13px] text-muted">Resumo para você</p><p class="break-words" x-text="ficha.estrategia.resumo"></p></div>
+                                <div><p class="text-[13px] text-muted">Ângulo</p><p x-text="ficha.estrategia.angulo"></p></div>
+                                <div x-show="ficha.estrategia.objecoes.length"><p class="text-[13px] text-muted">Objeções prováveis</p><ul class="list-disc pl-5"><template x-for="o in ficha.estrategia.objecoes" :key="o"><li x-text="o"></li></template></ul></div>
+                                <p class="text-[13px] text-muted" x-text="'Confiança ' + Math.round(ficha.estrategia.confianca * 100) + '% · escrita por: ' + (ficha.estrategia.provider === 'template' ? 'modelo do playbook' : ficha.estrategia.provider)"></p>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 class="section-title">Mensagens</h3>
+                            <div class="flex overflow-x-auto border-b border-line" role="tablist">
+                                <template x-for="a in ['WhatsApp', 'E-mail', 'Follow-ups']" :key="a">
+                                    <button type="button" role="tab" class="tab" :class="aba === a && 'tab-active'" :aria-selected="aba === a" x-text="a" @click="aba = a"></button>
+                                </template>
+                            </div>
+                            <div x-show="aba === 'WhatsApp'" class="pt-3">
+                                <textarea class="input min-h-44" x-model="ficha.estrategia.whatsapp" aria-label="Mensagem de WhatsApp"></textarea>
+                                <p class="mt-1 text-right text-xs tabular-nums" :class="ficha.estrategia.whatsapp.length > 600 ? 'text-danger' : 'text-muted'" x-text="ficha.estrategia.whatsapp.length + ' / 600 caracteres'"></p>
+                            </div>
+                            <div x-show="aba === 'E-mail'" class="space-y-3 pt-3">
+                                <label class="label">Assunto<input class="input" x-model="ficha.estrategia.email_assunto"><span class="text-right text-xs tabular-nums" :class="ficha.estrategia.email_assunto.length > 60 && 'text-danger'" x-text="ficha.estrategia.email_assunto.length + ' / 60'"></span></label>
+                                <label class="label">Corpo<textarea class="input min-h-52" x-model="ficha.estrategia.email_corpo"></textarea><span class="text-right text-xs tabular-nums" :class="palavras(ficha.estrategia.email_corpo) > 120 && 'text-danger'" x-text="palavras(ficha.estrategia.email_corpo) + ' / 120 palavras'"></span></label>
+                                <p class="text-[13px] text-muted">O envio de e-mail entra na próxima etapa.</p>
+                            </div>
+                            <ol x-show="aba === 'Follow-ups'" class="space-y-2 pt-3">
+                                <template x-for="f in ficha.estrategia.followups" :key="f.dia">
+                                    <li class="rounded-lg border border-line p-3 text-sm"><p class="mb-1 text-[13px] text-muted" x-text="'Dia ' + f.dia + ' · ' + (f.canal === 'email' ? 'E-mail' : 'WhatsApp')"></p><p class="whitespace-pre-line" x-text="f.texto"></p></li>
+                                </template>
+                            </ol>
+                            <div x-show="aba !== 'Follow-ups'" class="mt-3 flex justify-end"><button type="button" class="btn btn-ghost" @click="salvarMensagens()">Salvar mensagens</button></div>
+                        </section>
+                    </div>
+                </template>
+
+                <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="salvarEtapa()">
+                    <label class="label">Etapa
+                        <select class="input" x-model="ficha.pipeline.etapa">
+                            <template x-for="e in etapas" :key="e[0]"><option :value="e[0]" :selected="e[0] === ficha.pipeline.etapa" x-text="e[1]"></option></template>
+                        </select>
+                    </label>
+                    <label class="label">Próxima ação<input type="date" class="input" x-model="ficha.pipeline.proxima_acao"></label>
+                    <label class="label sm:col-span-2">Anotações<textarea class="input min-h-20" x-model="ficha.pipeline.notas" placeholder="O que vale lembrar sobre este lead"></textarea></label>
+                    <div class="flex justify-end sm:col-span-2"><button type="submit" class="btn btn-ghost">Salvar etapa e anotações</button></div>
+                </form>
+
+                <section x-show="ficha.historico.length">
+                    <h3 class="section-title">Histórico</h3>
+                    <ol class="space-y-2 border-l border-line pl-4 text-sm">
+                        <template x-for="(h, i) in ficha.historico" :key="i">
+                            <li><span class="text-[13px] text-muted tabular-nums" x-text="dataHora(h.quando)"></span><br><span x-text="descrever(h)"></span></li>
+                        </template>
+                    </ol>
+                </section>
+
+                <section class="flex flex-wrap gap-2 border-t border-line pt-4">
+                    <button type="button" class="btn btn-danger" x-show="!ficha.suprimido" @click="naoContatar()"><i x-icon="'shield-ban'"></i> Não contatar</button>
+                </section>
+            </div>
+
+            <footer class="grid grid-cols-2 gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" x-show="naFila(ficha.id)">
+                <a x-show="ficha.whatsapp_numero && !naFila(ficha.id)?.aberto" class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriu(naFila(ficha.id))"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                <button type="button" class="btn btn-primary" x-show="naFila(ficha.id)?.aberto" @click="enviei(naFila(ficha.id))"><i x-icon="'check'"></i> Enviei</button>
+                <button type="button" class="btn btn-quiet" @click="descartar(naFila(ficha.id))"><i x-icon="'trash-2'"></i> Descartar</button>
+            </footer>
+        </div>
+    </template>
+</aside>

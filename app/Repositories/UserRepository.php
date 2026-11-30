@@ -31,6 +31,13 @@ final class UserRepository
         return $email === false ? null : $email;
     }
 
+    public function firstEmail(): ?string
+    {
+        $email = $this->pdo->query('SELECT email FROM users ORDER BY id LIMIT 1')->fetchColumn();
+
+        return $email === false ? null : $email;
+    }
+
     public function count(): int
     {
         return (int) $this->pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();

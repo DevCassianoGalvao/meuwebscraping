@@ -44,6 +44,16 @@ docker compose -p mwse2e exec -e MWS_INTEGRACAO=1 app vendor/bin/phpunit --tests
 APP_PORT=8089 DB_PORT_HOST=3308 docker compose -p mwse2e down -v
 ```
 
+## Rotina diária
+
+`cron/schedule.php` roda a cada 5 minutos; cada etapa acontece uma vez por dia útil:
+
+1. No horário de *Configurações → Coleta*, dispara as campanhas ativas do dia (um run por bairro, até o limite de lugares).
+2. A partir das 07:30, com a coleta terminada, monta a **Fila do dia** e escreve as mensagens pelo modelo do playbook.
+3. A partir das 08:00, envia o aviso para o e-mail do seu login (no máximo às 08:30, mesmo com coleta pendente).
+
+Nada é enviado a leads: o WhatsApp abre com o texto pronto e o envio é seu.
+
 ## Diagnóstico e score
 
 Sinais, pesos e limiares ficam em `config/diagnosis.php` (ajustáveis pelas chaves `score.pesos` e `score.limiares` na tabela `settings`). Os contatos vêm do próprio site da empresa: home, até três páginas internas e o Linktree, respeitando o `robots.txt`; Instagram e Facebook nunca são acessados. Sem dado que prove, o sinal não é gerado.
@@ -61,6 +71,6 @@ Abra `prototype/index.html` no navegador (não precisa de servidor). Os dados s�
 1. Aponte a raiz do domínio para `public/`. Se o painel não deixar, suba o projeto na raiz do site: o `.htaccess` da raiz reescreve tudo para `public/` e nada fora dela é servido.
 2. `composer install --no-dev --optimize-autoloader`
 3. Crie o `.env` (só banco e `APP_KEY`), rode `php database/migrate.php` e `php bin/criar-usuario.php`.
-4. Cron: `cron/worker.php` a cada 1 a 5 minutos e `cron/schedule.php` conforme a rotina diária.
+4. Cron: `cron/worker.php` a cada 1 a 5 minutos e `cron/schedule.php` a cada 5 minutos.
 
 A `APP_KEY` cifra as chaves de API salvas em Configurações. Guarde uma cópia: se ela mudar, essas chaves ficam ilegíveis e precisam ser coladas de novo.

@@ -3,4 +3,6 @@
 @source "../../public/assets/js/app.js";
 @source "../../public/assets/js/configuracoes.js";
 @source "../../public/assets/js/primeiro-acesso.js";
+@source "../../public/assets/js/hoje.js";
+@source "../../public/assets/js/campanhas.js";
 @import "./theme.css";

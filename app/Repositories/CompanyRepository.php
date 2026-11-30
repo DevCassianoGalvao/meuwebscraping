@@ -147,6 +147,21 @@ final class CompanyRepository
         return array_column($stmt->fetchAll(), null, 'rede');
     }
 
+    /** Playbook preferido da campanha que encontrou a empresa. */
+    public function campaignPlaybook(int $companyId): ?int
+    {
+        $row = $this->one(
+            'SELECT c.playbook_id FROM raw_payloads r
+             JOIN apify_runs a ON a.id = r.apify_run_id
+             JOIN searches b ON b.id = a.search_id
+             JOIN campaigns c ON c.id = b.campaign_id
+             WHERE r.company_id = :id AND c.playbook_id IS NOT NULL ORDER BY r.id DESC LIMIT 1',
+            ['id' => $companyId],
+        );
+
+        return $row === null ? null : (int) $row['playbook_id'];
+    }
+
     /** @return list<array<string,mixed>> */
     public function activePlaybooks(): array
     {

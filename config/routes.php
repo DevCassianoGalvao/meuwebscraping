@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Controllers\AuthController;
+use App\Controllers\CampaignController;
 use App\Controllers\OnboardingController;
 use App\Controllers\PageController;
 use App\Controllers\SettingsController;
+use App\Controllers\TodayController;
 use App\Core\Router;
 
 return static function (Router $r): void {
@@ -16,9 +18,24 @@ return static function (Router $r): void {
     $r->post('/login', [AuthController::class, 'login'], $guest);
     $r->post('/logout', [AuthController::class, 'logout'], $auth);
 
-    $r->get('/', [PageController::class, 'hoje'], $auth);
+    $r->get('/', [TodayController::class, 'index'], $auth);
+    $r->get('/hoje/estado', [TodayController::class, 'refresh'], $auth);
+    $r->get('/leads/{id}', [TodayController::class, 'lead'], $auth);
+    $r->post('/leads/{id}/mensagens', [TodayController::class, 'messages'], $auth);
+    $r->post('/leads/{id}/whatsapp', [TodayController::class, 'openWhatsApp'], $auth);
+    $r->post('/leads/{id}/enviei', [TodayController::class, 'sent'], $auth);
+    $r->post('/leads/{id}/descartar', [TodayController::class, 'discard'], $auth);
+    $r->post('/leads/{id}/desfazer', [TodayController::class, 'undo'], $auth);
+    $r->post('/leads/{id}/etapa', [TodayController::class, 'stage'], $auth);
+    $r->post('/leads/{id}/nao-contatar', [TodayController::class, 'doNotContact'], $auth);
     $r->get('/leads', [PageController::class, 'leads'], $auth);
-    $r->get('/campanhas', [PageController::class, 'campanhas'], $auth);
+    $r->get('/campanhas', [CampaignController::class, 'index'], $auth);
+    $r->get('/campanhas/estado', [CampaignController::class, 'refresh'], $auth);
+    $r->post('/campanhas', [CampaignController::class, 'save'], $auth);
+    $r->post('/campanhas/{id}/status', [CampaignController::class, 'status'], $auth);
+    $r->post('/campanhas/{id}/rodar', [CampaignController::class, 'run'], $auth);
+    $r->post('/campanhas/{id}/duplicar', [CampaignController::class, 'duplicate'], $auth);
+    $r->post('/campanhas/{id}/recomecar', [CampaignController::class, 'reset'], $auth);
     $r->get('/pipeline', [PageController::class, 'pipeline'], $auth);
     $r->get('/configuracoes', [SettingsController::class, 'index'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}', [SettingsController::class, 'save'], $auth);

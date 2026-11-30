@@ -35,7 +35,14 @@ final class DiagnoseJob implements JobHandler
             $this->companies->mapsUnits($id),
             new DateTimeImmutable(),
         );
-        $playbook = PlaybookMatcher::match($company, $this->companies->activePlaybooks(), (string) ($social['instagram']['bio'] ?? ''));
+        $playbooks = $this->companies->activePlaybooks();
+        $playbook = PlaybookMatcher::match($company, $playbooks, (string) ($social['instagram']['bio'] ?? ''));
+        $playbook ??= array_column($playbooks, null, 'id')[$this->companies->campaignPlaybook($id) ?? 0] ?? null;
+        // Empresa recém-aberta troca de playbook, qualquer que seja o nicho.
+        if (in_array('empresa_nova', array_column($signals, 'codigo'), true)) {
+            $new = array_column($playbooks, null, 'slug')['empresa-recem-aberta'] ?? null;
+            $playbook = $new ?? $playbook;
+        }
         $this->companies->saveDiagnosis(
             $id,
             $signals,

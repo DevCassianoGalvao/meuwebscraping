@@ -223,6 +223,21 @@ final class CompanyRepository
         return array_map(static fn (array $r) => ['id' => (int) $r['id'], 'instagram' => $r['instagram']], $stmt->fetchAll());
     }
 
+    /** @return list<string>|null fontes da campanha que encontrou a empresa (null = sem campanha) */
+    public function campaignSources(int $companyId): ?array
+    {
+        $row = $this->one(
+            'SELECT c.fontes_json FROM raw_payloads r
+             JOIN apify_runs a ON a.id = r.apify_run_id
+             JOIN searches b ON b.id = a.search_id
+             JOIN campaigns c ON c.id = b.campaign_id
+             WHERE r.company_id = :id ORDER BY r.id DESC LIMIT 1',
+            ['id' => $companyId],
+        );
+
+        return $row === null ? null : \App\Services\CampaignRunner::sources($row);
+    }
+
     /** Playbook preferido da campanha que encontrou a empresa. */
     public function campaignPlaybook(int $companyId): ?int
     {

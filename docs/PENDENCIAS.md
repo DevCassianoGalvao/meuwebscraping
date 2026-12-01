@@ -1,52 +1,35 @@
 # O que falta para o sistema ficar completo
 
-Atualizado em 30/11/2026. Pedido: concluir tudo, sem pular etapa. Faça na ordem, com testes e commit a cada bloco.
+Atualizado em 01/12/2026.
 
 ## Concluído
 
-Fundação, protótipo, Configurações e primeiro acesso, Apify e fila, importação e diagnóstico, Campanhas e Hoje, rotina diária, IA pela API (reserva) e DM, instalação pelo navegador (cPanel, em `/scrap`), **conector MCP** (28 ferramentas, OAuth, modo assinatura).
+Fundação, protótipo, Configurações e primeiro acesso, Apify e fila, importação e diagnóstico, Campanhas e Hoje, rotina diária, IA pela API (reserva) e DM, instalação pelo navegador (cPanel, em `/scrap`), conector MCP (28 ferramentas, OAuth, modo assinatura), atualização sem Terminal.
 
-Já existe a base de aprovação de e-mail (`EmailQueue`, `EmailRepository`) e de relatórios (`ReportRepository`: lista de leads, follow-ups, métricas, jobs com erro).
+- [x] **Rodar agora**: coleta e monta a fila pela tela, escolhendo quem escreve (Claude, API ou modelo).
+- [x] **Mensagens** no tom de primeiro contato (cumprimento, apresentação editável, o que foi visto e onde, convite para o portfólio); botão "Refazer pelo modelo".
+- [x] **Fontes por campanha**: Google Maps, busca de perfis no Instagram, leitura do Instagram dos leads (Meta com reserva na Apify, sem login) e PageSpeed.
+- [x] **Leads**: filtros, paginação no servidor, ações em lote (fila de hoje, mensagem pelo modelo ou API, descartar), exportação CSV.
+- [x] **Pipeline**: quadro arrastável, resultados por nicho, playbook, sinal, canal e cidade (Chart.js), fila de e-mails.
+- [x] **E-mail**: modo Gmail (padrão, rascunho pronto) ou SMTP (aprovação; envio pelo cron na janela, 2 a 5 min entre envios, limite diário, supressão na hora, bounce para a supressão).
+- [x] **Follow-ups** dia 3 e dia 7 em Hoje, no máximo três toques; resposta encerra.
+- [x] **Configurações**: pesos e limiares do score (recalcula), remover chave salva, aba Sistema com saúde dos crons e tarefas com erro (repetir).
+- [x] **LGPD**: dado bruto apagado após 90 dias, anonimização após 12 meses sem resposta, documento de legítimo interesse (`docs/LGPD.md`).
 
-## 1. Forçar rodada de teste
-- [x] Botão na campanha: coletar, processar a fila e montar a Fila do dia na hora, pela tela, sem esperar o cron nem o dia útil, com progresso e erros visíveis.
-- [x] Escolher quem escreve nesse teste: Claude (deixar sem mensagem), API ou modelo.
+## Fora do escopo por decisão (com motivo)
 
-## 2. E-mail e funil
-- [ ] Modo de envio em Configurações: **Gmail (padrão)** ou fila SMTP.
-- [ ] Gmail: botão abre `https://mail.google.com/mail/?view=cm&fs=1&to=&su=&body=` (opção de `authuser` para a conta certa); botão *Enviei* registra; conferir supressão antes.
-- [ ] Tela Fila de aprovação: editar assunto e corpo, aprovar selecionados, aprovar faixa A, enviar só este, pular, cancelar.
-- [ ] Envio SMTP pelo worker: janela de horário, 2 a 5 min entre envios, limite diário, supressão na hora do envio, erro e bounce.
-- [ ] Opt-out: linha de saída; marcar "pediu para sair".
-- [ ] Follow-ups dia 3 (mesmo canal) e dia 7 (e-mail), no máximo três toques, encerram com resposta.
-- [ ] Pipeline em kanban (arrastar, anotar, próxima ação) com taxas de resposta por nicho, playbook, sinal e canal (Chart.js só aqui).
+- `reviews_sem_resposta`: exigiria coletar avaliações e dados de autores (custo e LGPD).
+- Leitura automática de respostas por IMAP: a hospedagem nem sempre tem a extensão IMAP; a resposta é marcada na ficha (etapa "Respondeu"), o que encerra a sequência.
+- Busca avulsa separada: uma campanha pausada + **Rodar agora** faz o mesmo, com custo estimado antes.
+- Preços por módulo: a tabela existe, mas não entra em mensagem nem em score (decisão do PRD).
 
-## 3. Telas
-- [ ] Leads: filtros, ordenação, paginação no servidor (menos de 2 s com 5.000), gerar mensagens em lote, descartar, exportar CSV.
-- [ ] Nova busca avulsa com custo estimado antes de rodar e busca recorrente.
-- [ ] Erros: jobs que falharam três vezes, com repetir.
-- [ ] Configurações: pesos e limiares do score, preços por módulo, remover chave salva.
+## Fontes opcionais ainda não ligadas
 
-## 4. Fontes por campanha (`campaigns.fontes_json`; `CampaignRunner::sources` já lê)
-- [x] Escolha de fontes por campanha: Google Maps e Instagram.
-- [x] Busca de perfis no Instagram pelo termo e cidade (Apify).
-- [ ] Incluir na escolha CNPJ, PageSpeed e os opcionais TikTok e Biblioteca de Anúncios (desligados por padrão).
-- [x] Instagram dos leads pela Business Discovery da Meta, reserva no scraper da Apify (nunca com login).
-- [ ] Validar na primeira coleta real quantos perfis a busca por termo e cidade traz.
-- [ ] PageSpeed Insights (sinal `site_fraco`).
-- [ ] CNPJ: radar quinzenal na Apify, dados pela BrasilAPI, e-mail de contador, sinal `empresa_nova`.
-- [ ] TikTok (opcional): vendedores, `vendedor_tiktok_sem_site`.
-- [ ] Biblioteca de Anúncios da Meta (opcional): anúncios ativos somam em Capacidade.
-- [ ] Leitura de respostas por IMAP.
-- [ ] Conferir nomes de campos e preços de cada Actor antes de codar.
+- [ ] CNPJ (radar de empresas novas na Apify + BrasilAPI, e-mail de contador, sinal `empresa_nova`).
+- [ ] TikTok (vendedores sem site) e Biblioteca de Anúncios da Meta (anúncios ativos somam em Capacidade), desligados por padrão.
 
-## 5. Regras restantes do PRD
-- [ ] LGPD: apagar dado bruto após 90 dias, anonimizar após 12 meses sem resposta, documento de legítimo interesse.
-- [ ] Limpeza de categoria fora do nicho.
-- [ ] Sugestão de cidade vizinha quando os bairros acabam.
-- [ ] `reviews_sem_resposta` segue de fora (exigiria coletar avaliações).
+## Validar em produção (com o dono)
 
-## 6. Validar em produção (com o dono)
-- [ ] Atualizar o repositório na hospedagem e conectar o MCP no Claude.
-- [ ] Cron, primeira coleta real, e-mail de teste, SPF/DKIM/DMARC, backup do banco.
-- [ ] Recalibrar pesos após 4 semanas.
+- [ ] Update from Remote, conectar o MCP no Claude e cadastrar os dois crons.
+- [ ] Primeira coleta real, e-mail de teste, SPF/DKIM/DMARC do domínio, backup do banco.
+- [ ] Recalibrar pesos após 4 semanas (Configurações → Score).

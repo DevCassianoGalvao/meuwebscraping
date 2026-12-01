@@ -15,6 +15,7 @@ $lista ??= "c.campos.filter((f) => f.tipo !== 'switch')";
                     <div class="flex gap-2" x-show="f.mascara && !f.trocando">
                         <span class="input flex items-center font-mono tracking-wider text-muted" data-mascara x-text="f.mascara"></span>
                         <button type="button" class="btn btn-ghost" @click="f.trocando = true">Trocar</button>
+                        <button type="button" class="btn btn-quiet !text-danger" x-show="typeof removerSegredo === 'function'" @click="removerSegredo(c, f)" :aria-label="'Remover ' + f.rotulo">Remover</button>
                     </div>
                     <div class="flex gap-2" x-show="!f.mascara || f.trocando">
                         <input type="password" class="input" autocomplete="new-password" placeholder="Cole aqui" :name="c.id + '_' + f.nome" :aria-label="f.rotulo" x-model="f.valor">

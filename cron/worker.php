@@ -20,6 +20,7 @@ if ($lock === null) {
     exit(0); // outra execução ainda está rodando
 }
 
+$container->get(App\Services\Settings::class)->set('cron.worker', date('Y-m-d H:i:s'));
 $container->get(Worker::class)->run($container->get('config')['worker_limite_segundos']);
 
 $lock->release();

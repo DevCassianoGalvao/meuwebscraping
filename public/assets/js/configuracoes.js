@@ -88,15 +88,56 @@
         busca: '',
         novoValor: '',
         novoMotivo: '',
+        score: state.score,
+        sistema: state.sistema,
 
         init() {
           const hash = location.hash.slice(1);
-          if (['geral', 'playbooks', 'supressao'].includes(hash)) this.aba = hash;
+          if (['geral', 'playbooks', 'score', 'supressao', 'sistema'].includes(hash)) this.aba = hash;
           const card = (hash.match(/^cartao-(\w+)$/) || [])[1];
           if (card) this.aberto = card;
         },
         ir(aba) { this.aba = aba; this.erros = {}; history.replaceState(null, '', '#' + aba); },
         abrir(id) { this.aberto = this.aberto === id ? null : id; this.erros = {}; },
+
+        nomeSinal(c) { return { sem_site: 'sem site', site_e_rede_social: 'site é rede social', vendedor_tiktok_sem_site: 'vende no TikTok sem site', empresa_nova: 'empresa nova', site_fraco: 'site fraco', instagram_parado: 'Instagram parado', operacao_complexa: 'operação complexa', sem_instagram: 'sem Instagram', reputacao_baixa: 'reputação baixa', alto_volume_atendimento: 'alto volume de atendimento', sem_botao_whatsapp: 'sem botão de WhatsApp' }[c] || c; },
+        quando(t) { return t ? t.slice(8, 10) + '/' + t.slice(5, 7) + ' às ' + t.slice(11, 16) : 'nunca rodou'; },
+        cronAtrasado(t, minutos) { return !t || (Date.now() - new Date(t.replace(' ', 'T')).getTime()) > minutos * 60000; },
+
+        async removerSegredo(c, f) {
+          if (!confirm('Remover "' + f.rotulo + '"? O que depende desta chave para de funcionar até você salvar outra.')) return;
+          try {
+            const data = await window.api('/configuracoes/cartoes/' + c.id + '/remover', { campo: f.nome });
+            this.atualizar(data.cartoes, c.id);
+            window.toast(f.rotulo + ' removida.');
+          } catch (e) {
+            window.toast(e.message);
+          }
+        },
+        async salvarScore() {
+          this.erros = {};
+          this.ocupado = 'score';
+          try {
+            const data = await window.api('/configuracoes/score', { pesos: this.score.pesos, limiares: this.score.limiares });
+            this.score = data.score;
+            window.toast('Score salvo. Reavaliando ' + data.recalculando + ' lead(s) em segundo plano.');
+          } catch (e) {
+            this.erros = e.campos || {};
+            window.toast(e.message);
+          } finally {
+            this.ocupado = null;
+          }
+        },
+        async atualizarSistema() {
+          try { this.sistema = await window.api('/configuracoes/sistema'); } catch (e) { window.toast(e.message); }
+        },
+        async repetir(id) {
+          try { this.sistema = await window.api('/configuracoes/jobs/' + id + '/repetir', {}); window.toast('Tarefa de volta à fila.'); } catch (e) { window.toast(e.message); }
+        },
+        async limparErros() {
+          if (!confirm('Apagar todas as tarefas com erro? Isso só limpa a lista.')) return;
+          try { this.sistema = await window.api('/configuracoes/jobs/limpar', {}); } catch (e) { window.toast(e.message); }
+        },
 
         async copiar(texto) {
           try {

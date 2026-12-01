@@ -80,6 +80,11 @@ return static function (Router $r): void {
     $r->get('/configuracoes', [SettingsController::class, 'index'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}', [SettingsController::class, 'save'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}/testar', [SettingsController::class, 'test'], $auth);
+    $r->post('/configuracoes/cartoes/{cartao}/remover', [SettingsController::class, 'removeSecret'], $auth);
+    $r->post('/configuracoes/score', [SettingsController::class, 'saveScore'], $auth);
+    $r->get('/configuracoes/sistema', [SettingsController::class, 'system'], $auth);
+    $r->post('/configuracoes/jobs/limpar', [SettingsController::class, 'clearFailedJobs'], $auth);
+    $r->post('/configuracoes/jobs/{id}/repetir', [SettingsController::class, 'retryJob'], $auth);
     $r->post('/configuracoes/mcp/token', [SettingsController::class, 'generateToken'], $auth);
     $r->post('/configuracoes/mcp/revogar', [SettingsController::class, 'revokeToken'], $auth);
     $r->post('/configuracoes/playbooks', [SettingsController::class, 'savePlaybook'], $auth);

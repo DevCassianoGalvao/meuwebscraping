@@ -32,6 +32,11 @@ final class EnrichContactsJob implements JobHandler
 
             $email = self::bestEmail($site['emails'], (string) $company['dominio']);
             $mobiles = array_values(array_filter($site['whatsapps'], Phone::isMobile(...)));
+            // Site próprio que abriu: mede no PageSpeed, se a campanha pedir.
+            $sources = $this->companies->campaignSources($id);
+            if (($site['tipo'] ?? '') === 'site' && !empty($site['alcancado']) && ($sources === null || in_array('pagespeed', $sources, true))) {
+                $this->queue->push('enrich.pagespeed', ['company_id' => $id], 30, 7, 2);
+            }
             $this->companies->fillEmpty($id, [
                 'email' => $email,
                 'email_origem' => $email === null ? null : 'site',

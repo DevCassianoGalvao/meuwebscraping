@@ -21,6 +21,14 @@ if ($lock === null) {
     exit(0);
 }
 
+$container->get(App\Services\Settings::class)->set('cron.schedule', date('Y-m-d H:i:s'));
+
+// LGPD: limpeza diária de dados antigos.
+$cleaned = $container->get(App\Services\Retention::class)->daily(date('Y-m-d'));
+if ($cleaned !== null) {
+    echo date('H:i') . "  {$cleaned}\n";
+}
+
 // E-mails aprovados (modo SMTP): no máximo um por execução, dentro da janela.
 $sent = $container->get(App\Services\EmailDispatcher::class)->tick(new DateTimeImmutable());
 if ($sent !== null) {

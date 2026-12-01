@@ -58,6 +58,7 @@ use App\Services\Jobs\DiagnoseJob;
 use App\Services\Jobs\EnrichContactsJob;
 use App\Services\Jobs\EnrichInstagramJob;
 use App\Services\Jobs\InstagramBatch;
+use App\Services\Jobs\PageSpeedJob;
 use App\Services\Jobs\JobQueue;
 use App\Services\Jobs\PdoJobQueue;
 use App\Services\Jobs\StrategyJob;
@@ -71,6 +72,8 @@ use App\Services\Mail\PhpMailerTransport;
 use App\Services\McpTokens;
 use App\Services\Playbooks;
 use App\Services\QueueBuilder;
+use App\Services\Retention;
+use App\Services\ScoreSettings;
 use App\Services\Scoring;
 use App\Services\Searches;
 use App\Services\Settings;
@@ -87,6 +90,7 @@ use App\Sources\InstagramSearchKind;
 use App\Sources\MapsKind;
 use App\Sources\MetaConnectionTest;
 use App\Sources\MetaInstagram;
+use App\Sources\PageSpeed;
 use App\Sources\Web\PageFetcher;
 use App\Sources\Web\SafePageFetcher;
 use App\Sources\WebsiteContacts;
@@ -231,6 +235,9 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
         $c->get('apify.kinds'),
     ),
     'instagram.batch' => static fn () => $c->get(InstagramBatch::class),
+    'enrich.pagespeed' => static fn () => new PageSpeedJob(
+        $c->get(CompanyRepository::class), $c->get(PageSpeed::class), $c->get(JobQueue::class),
+    ),
     'enrich.instagram' => static fn () => new EnrichInstagramJob(
         $c->get(CompanyRepository::class), $c->get(MetaInstagram::class), $c->get(InstagramProfiles::class),
     ),
@@ -295,6 +302,14 @@ $c->set(ForcedRun::class, static fn (Container $c) => new ForcedRun(
         return true;
     },
 ));
+
+$c->set(PageSpeed::class, static fn (Container $c) => new PageSpeed(new Client(['http_errors' => false]), $c->get(SettingsCards::class)));
+
+// Score editável e LGPD.
+$c->set(ScoreSettings::class, static fn (Container $c) => new ScoreSettings(
+    $c->get(Settings::class), $c->get(PDO::class), $c->get(AuditLogRepository::class), require BASE_PATH . '/config/diagnosis.php',
+));
+$c->set(Retention::class, static fn (Container $c) => new Retention($c->get(PDO::class), $c->get(Settings::class), $c->get(AuditLogRepository::class)));
 
 // E-mail, relatórios e conector MCP.
 $c->set(EmailRepository::class, static fn (Container $c) => new EmailRepository($c->get(PDO::class)));

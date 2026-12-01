@@ -215,6 +215,18 @@ final class ReportRepository
         )->fetchAll();
     }
 
+    public function retryJob(int $id): void
+    {
+        $this->pdo->prepare(
+            "UPDATE jobs SET status = 'pendente', tentativas = 0, ultimo_erro = NULL, executar_em = NOW() WHERE id = ? AND status = 'falhou'"
+        )->execute([$id]);
+    }
+
+    public function clearFailedJobs(): void
+    {
+        $this->pdo->exec("DELETE FROM jobs WHERE status = 'falhou'");
+    }
+
     /** @return array<string,mixed> */
     public function health(): array
     {
@@ -225,7 +237,7 @@ final class ReportRepository
             'jobs_com_erro' => (int) $one("SELECT COUNT(*) FROM jobs WHERE status = 'falhou' AND updated_at >= NOW() - INTERVAL 7 DAY"),
             'ultimo_job_concluido' => $one("SELECT MAX(concluido_em) FROM jobs") ?: null,
             'ultimas_buscas' => $this->pdo->query(
-                'SELECT termo, cidade, bairro, status, itens, custo_usd, created_at FROM searches ORDER BY id DESC LIMIT 10'
+                'SELECT tipo, termo, cidade, bairro, status, itens, custo_usd, created_at FROM searches ORDER BY id DESC LIMIT 10'
             )->fetchAll(),
         ];
     }

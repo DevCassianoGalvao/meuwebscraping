@@ -28,9 +28,14 @@ final class DiagnoseJob implements JobHandler
             return;
         }
         $social = $this->companies->socialProfiles($id);
+        $site = $this->companies->latestPayload($id, 'site');
+        $speed = $this->companies->latestPayload($id, 'pagespeed');
+        if ($site !== null && isset($speed['nota'])) {
+            $site['pagespeed_mobile'] = (int) $speed['nota'];
+        }
         $signals = $this->diagnosis->run(
             $company,
-            $this->companies->latestPayload($id, 'site'),
+            $site,
             $social,
             $this->companies->mapsUnits($id),
             new DateTimeImmutable(),

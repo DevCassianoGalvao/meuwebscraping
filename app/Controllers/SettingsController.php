@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Repositories\ReportRepository;
+use App\Services\ScoreSettings;
+
 use App\Core\Auth;
 use App\Core\Request;
 use App\Core\Response;
@@ -34,6 +37,8 @@ final class SettingsController extends Controller
                 'mcp' => $this->mcpState($request),
                 'playbooks' => $this->container->get(Playbooks::class)->all(),
                 'supressao' => ['total' => $suppression->count(), 'itens' => $suppression->search()],
+                'score' => $this->container->get(ScoreSettings::class)->state(),
+                'sistema' => $this->systemState(),
             ],
         ]);
     }
@@ -132,6 +137,71 @@ final class SettingsController extends Controller
                 'supressao' => ['total' => $suppression->count(), 'itens' => $suppression->search()],
             ];
         });
+    }
+
+    /** @param array<string,string> $params */
+    public function removeSecret(Request $request, array $params): Response
+    {
+        $card = $this->cardId($params);
+        if ($card === null) {
+            return $this->notFound();
+        }
+
+        return $this->guard(function () use ($request, $card): array {
+            $this->cards()->removeSecret($card, (string) $request->input('campo', ''));
+
+            return ['cartoes' => $this->cards()->state()];
+        });
+    }
+
+    public function saveScore(Request $request): Response
+    {
+        return $this->guard(function () use ($request): array {
+            $score = $this->container->get(ScoreSettings::class);
+            $queued = $score->save((array) $request->input('pesos', []), (array) $request->input('limiares', []));
+
+            return ['score' => $score->state(), 'recalculando' => $queued];
+        });
+    }
+
+    public function system(Request $request): Response
+    {
+        return Response::json($this->systemState());
+    }
+
+    /** @param array<string,string> $params */
+    public function retryJob(Request $request, array $params): Response
+    {
+        $this->container->get(ReportRepository::class)->retryJob((int) $params['id']);
+        $this->container->get(\App\Repositories\AuditLogRepository::class)->add('painel', 'jobs.repetir', ['id' => (int) $params['id']], 'ok');
+
+        return Response::json($this->systemState());
+    }
+
+    public function clearFailedJobs(Request $request): Response
+    {
+        $this->container->get(ReportRepository::class)->clearFailedJobs();
+
+        return Response::json($this->systemState());
+    }
+
+    /** @return array<string,mixed> */
+    private function systemState(): array
+    {
+        $reports = $this->container->get(ReportRepository::class);
+        $settings = $this->container->get(\App\Services\Settings::class);
+        $names = ['apify.start' => 'Início da busca na Apify', 'apify.poll' => 'Consulta da busca', 'apify.import' => 'Importação',
+            'enrich.contacts' => 'Contatos do site', 'enrich.instagram' => 'Perfil do Instagram (Meta)', 'enrich.pagespeed' => 'PageSpeed',
+            'instagram.batch' => 'Lote de perfis do Instagram', 'diagnose' => 'Diagnóstico e score', 'ai.strategy' => 'Mensagem pela API'];
+
+        return $reports->health() + [
+            'cron_worker' => $settings->get('cron.worker'),
+            'cron_schedule' => $settings->get('cron.schedule'),
+            'erros' => array_map(static fn (array $j) => [
+                'id' => (int) $j['id'], 'tipo' => $names[$j['tipo']] ?? $j['tipo'], 'tentativas' => (int) $j['tentativas'],
+                'erro' => mb_substr((string) $j['ultimo_erro'], 0, 400), 'quando' => $j['updated_at'],
+            ], $reports->failedJobs(50)),
+        ];
     }
 
     /** @param Closure(): array<string,mixed> $action */

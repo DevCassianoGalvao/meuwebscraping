@@ -68,6 +68,8 @@ cPanel → **Cron Jobs**. A tela final da instalação mostra os dois comandos p
 
 Se o plano não permitir cron a cada minuto, use o menor intervalo disponível.
 
+O que cada um faz: o `worker` processa coletas, contatos dos sites, Instagram, PageSpeed, diagnóstico e mensagens pela API. O `schedule` roda a rotina da manhã nos dias úteis, envia os e-mails aprovados (modo SMTP, um por vez, na janela de horário) e faz a limpeza diária da LGPD. Em **Configurações → Sistema** aparece quando cada um rodou pela última vez.
+
 ## 7. HTTPS
 
 O subcaminho usa o certificado do próprio domínio. Se o site ainda abre sem cadeado, rode **SSL/TLS Status → Run AutoSSL** e ligue **Forçar redirecionamento HTTPS** em **Domínios**.

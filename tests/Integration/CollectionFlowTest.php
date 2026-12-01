@@ -54,6 +54,12 @@ final class CollectionFlowTest extends TestCase
             true,
         ));
         self::$c->set(ApifyApi::class, fn () => $this->api);
+        // PageSpeed de mentira: nota 30 para qualquer site.
+        self::$c->set(\App\Sources\PageSpeed::class, static fn (Container $c) => new \App\Sources\PageSpeed(
+            new \GuzzleHttp\Client(['handler' => \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler(array_fill(0, 5,
+                new \GuzzleHttp\Psr7\Response(200, [], '{"lighthouseResult":{"categories":{"performance":{"score":0.3}}}}')))), 'http_errors' => false]),
+            $c->get(\App\Services\SettingsCards::class),
+        ));
         // Nenhum teste visita a internet.
         self::$c->set(PageFetcher::class, static fn () => new FakeFetcher([
             'https://clinica-um.exemplo/' => '<html><body><a href="mailto:oi@clinica-um.exemplo">e</a> Copyright 2019</body></html>',
@@ -130,7 +136,7 @@ final class CollectionFlowTest extends TestCase
         self::assertEqualsWithDelta(0.0121, (float) $search['custo_usd'], 0.00001);
         self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM raw_payloads WHERE fonte = "google_maps"'));
         self::assertSame([0, 2], $this->api->offsets);
-        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE status <> 'concluido'"));
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE status <> 'concluido' AND tipo <> 'enrich.pagespeed'"));
         self::assertSame(1, $this->api->started);
     }
 
@@ -195,7 +201,12 @@ final class CollectionFlowTest extends TestCase
         self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM companies'));
         self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM pipeline'));
         self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM scores WHERE playbook_id IS NOT NULL'));
+        // O site que abriu vai para o PageSpeed (nota 30 no falso) e ganha o sinal site_fraco.
+        $this->due();
+        $this->drain();
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE status <> 'concluido'"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM raw_payloads WHERE fonte = 'pagespeed'"));
+        self::assertStringContainsString('PageSpeed', (string) $this->pdo->query("SELECT evidencia FROM signals WHERE codigo = 'site_fraco'")->fetchColumn());
 
         $first = $this->pdo->query("SELECT * FROM companies WHERE place_id = 'ChIJsimulado0001'")->fetch();
         self::assertSame('oi@clinica-um.exemplo', $first['email']);

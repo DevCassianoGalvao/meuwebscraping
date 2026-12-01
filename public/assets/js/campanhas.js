@@ -58,7 +58,7 @@ document.addEventListener('alpine:init', () => {
 
     novo() {
       this.erros = {};
-      this.form = { id: 0, nome: '', termos: '', cidade: '', uf: 'RJ', bairros: '', playbook_id: 0, sem_site: false, so_celular: false, min_avaliacoes: 0, excluir: '', instagram_so_cidade: true, fontes: ['maps', 'instagram_busca', 'instagram'], nota_minima: 50, leads_por_dia: 30, dias: [1, 2, 3, 4, 5], ativa: true };
+      this.form = { id: 0, nome: '', termos: '', cidade: '', uf: 'RJ', bairros: '', playbook_id: 0, sem_site: false, so_celular: false, min_avaliacoes: 0, excluir: '', instagram_so_cidade: true, fontes: ['maps', 'instagram_busca', 'instagram', 'pagespeed'], nota_minima: 50, leads_por_dia: 30, dias: [1, 2, 3, 4, 5], ativa: true };
     },
     editar(c) {
       this.erros = {};
@@ -76,7 +76,7 @@ document.addEventListener('alpine:init', () => {
     usd3(v) { return 'US$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }); },
     podeColetar(c) { return c.rodando || c.plano.alvos.length > 0 || c.fontes.includes('instagram_busca'); },
     nomesFontes(c) {
-      const nomes = { maps: 'Google Maps', instagram_busca: 'busca no Instagram', instagram: 'lê o Instagram' };
+      const nomes = { maps: 'Google Maps', instagram_busca: 'busca no Instagram', instagram: 'lê o Instagram', pagespeed: 'PageSpeed' };
       return c.fontes.map((f) => nomes[f]);
     },
     nomeBusca(b) {

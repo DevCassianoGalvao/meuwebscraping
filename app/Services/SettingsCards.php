@@ -122,6 +122,17 @@ final class SettingsCards
         ]);
     }
 
+    /** Apaga um segredo salvo (o campo volta a ficar vazio). */
+    public function removeSecret(string $card, string $field, string $origin = 'painel'): void
+    {
+        $definition = $this->field($card, $field);
+        if ($definition['tipo'] !== 'segredo') {
+            throw new ValidationException([$field => 'Só chaves e senhas podem ser removidas assim.']);
+        }
+        $this->settings->delete("{$card}.{$field}");
+        $this->audit->add($origin, 'configuracoes.remover_chave', ['cartao' => $card, 'campo' => $field], 'ok');
+    }
+
     /** Situação de todos os cartões para a tela. Segredos saem apenas mascarados. */
     public function state(?DateTimeImmutable $today = null): array
     {

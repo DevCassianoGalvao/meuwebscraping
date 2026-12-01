@@ -151,6 +151,7 @@
                         <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Instagram: procurar perfis pelo termo e cidade<input type="checkbox" class="switch" :checked="form.fontes.includes('instagram_busca')" @change="fonte('instagram_busca')"></label>
                         <label class="flex min-h-11 items-center justify-between gap-3 text-sm" x-show="form.fontes.includes('instagram_busca')">Só perfis que citam a cidade ou um bairro<input type="checkbox" class="switch" x-model="form.instagram_so_cidade"></label>
                         <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Ler o Instagram dos leads (bio, seguidores, último post)<input type="checkbox" class="switch" :checked="form.fontes.includes('instagram')" @change="fonte('instagram')"></label>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Medir a velocidade do site no celular (PageSpeed, grátis)<input type="checkbox" class="switch" :checked="form.fontes.includes('pagespeed')" @change="fonte('pagespeed')"></label>
                         <span class="text-xs text-danger" x-text="erros.fontes"></span>
                     </fieldset>
 

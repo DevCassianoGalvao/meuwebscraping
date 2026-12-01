@@ -38,6 +38,8 @@ return [
                 'ajuda' => 'A rotina repete a busca de perfis de cada campanha uma vez por semana.'],
             'perfis_instagram_dia' => ['rotulo' => 'Instagram: perfis lidos por dia', 'tipo' => 'number', 'padrao' => '30', 'min' => 0, 'max' => 500, 'inteiro' => true,
                 'ajuda' => 'Perfis de leads do Maps. Pela Meta é grátis; pela Apify, cerca de US$ 0,0026 cada.'],
+            'pagespeed_key' => ['rotulo' => 'Chave da API PageSpeed (opcional)', 'tipo' => 'segredo', 'largo' => true,
+                'ajuda' => 'Sem chave funciona, com limite menor de consultas. Crie grátis no Google Cloud (PageSpeed Insights API).'],
             'horario' => ['rotulo' => 'Horário da rotina', 'tipo' => 'time', 'padrao' => '06:00'],
             'url_publica' => ['rotulo' => 'Endereço público do sistema', 'tipo' => 'url', 'largo' => true,
                 'ajuda' => 'Ex.: https://prospeccao.seudominio.com.br. A Apify avisa neste endereço quando um run termina. Vazio ou sem HTTPS: o sistema consulta a cada minuto.'],

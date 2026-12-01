@@ -17,7 +17,7 @@
     </header>
 
     <div class="mt-5 flex overflow-x-auto border-b border-line" role="tablist">
-        <template x-for="a in [['geral', 'Geral'], ['playbooks', 'Playbooks'], ['supressao', 'Supressão']]" :key="a[0]">
+        <template x-for="a in [['geral', 'Geral'], ['playbooks', 'Playbooks'], ['score', 'Score'], ['supressao', 'Supressão'], ['sistema', 'Sistema']]" :key="a[0]">
             <button type="button" role="tab" class="tab" :class="aba === a[0] && 'tab-active'" :aria-selected="aba === a[0]" x-text="a[1]" @click="ir(a[0])"></button>
         </template>
     </div>
@@ -191,4 +191,80 @@
             </form>
         </template>
     </aside>
+
+    <!-- Score: pesos dos sinais e limiares -->
+    <form x-show="aba === 'score'" class="mt-5 space-y-5" @submit.prevent="salvarScore()">
+        <p class="text-sm text-muted">Ao salvar, todos os leads são reavaliados em segundo plano (alguns minutos). A fila do dia já montada não muda.</p>
+        <section class="card p-4">
+            <h2 class="section-title">Pontos de cada sinal (Necessidade, até 40 no total)</h2>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <template x-for="(v, codigo) in score.pesos" :key="codigo">
+                    <label class="label"><span class="first-letter:uppercase" x-text="nomeSinal(codigo) + ' (padrão ' + score.padrao.pesos[codigo] + ')'"></span>
+                        <input type="number" min="0" max="40" class="input" x-model.number="score.pesos[codigo]">
+                        <span class="text-xs text-danger" x-text="erros['peso_' + codigo]"></span></label>
+                </template>
+            </div>
+        </section>
+        <section class="card p-4">
+            <h2 class="section-title">Limiares</h2>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <template x-for="(v, chave) in score.limiares" :key="chave">
+                    <label class="label"><span x-text="score.rotulos[chave] + ' (padrão ' + score.padrao.limiares[chave] + ')'"></span>
+                        <input type="number" :step="chave === 'nota_minima' ? '0.1' : '1'" class="input" x-model.number="score.limiares[chave]">
+                        <span class="text-xs text-danger" x-text="erros['limiar_' + chave]"></span></label>
+                </template>
+            </div>
+        </section>
+        <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-quiet" @click="score.pesos = { ...score.padrao.pesos }; score.limiares = { ...score.padrao.limiares }">Voltar ao padrão</button>
+            <button type="submit" class="btn btn-primary" :disabled="ocupado !== null">Salvar e recalcular</button>
+        </div>
+    </form>
+
+    <!-- Sistema: saúde, cron e erros -->
+    <div x-show="aba === 'sistema'" class="mt-5 space-y-5">
+        <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="card p-4"><p class="text-[13px] text-muted">Tarefas na fila</p><p class="text-2xl font-semibold tabular-nums" x-text="sistema.jobs_pendentes"></p></div>
+            <div class="card p-4"><p class="text-[13px] text-muted">Com erro (7 dias)</p><p class="text-2xl font-semibold tabular-nums" :class="sistema.jobs_com_erro && 'text-danger'" x-text="sistema.jobs_com_erro"></p></div>
+            <div class="card p-4"><p class="text-[13px] text-muted">Cron do worker</p><p class="text-sm" :class="cronAtrasado(sistema.cron_worker, 10) && 'text-danger'" x-text="quando(sistema.cron_worker)"></p></div>
+            <div class="card p-4"><p class="text-[13px] text-muted">Cron da rotina</p><p class="text-sm" :class="cronAtrasado(sistema.cron_schedule, 15) && 'text-danger'" x-text="quando(sistema.cron_schedule)"></p></div>
+        </section>
+        <p x-show="!sistema.cron_worker || !sistema.cron_schedule" class="rounded-lg border border-warn/30 bg-warn/10 p-3 text-sm">Algum cron nunca rodou. Sem ele, a rotina da manhã e o envio de e-mails pelo SMTP não acontecem (o botão Rodar agora funciona mesmo assim). Os comandos estão em docs/INSTALACAO.md.</p>
+
+        <section>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 class="section-title !mb-0">Tarefas que falharam</h2>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-quiet" @click="atualizarSistema()"><i x-icon="'refresh-cw'"></i> Atualizar</button>
+                    <button type="button" class="btn btn-quiet !text-danger" x-show="sistema.erros.length" @click="limparErros()">Apagar todas</button>
+                </div>
+            </div>
+            <p x-show="!sistema.erros.length" class="card p-6 text-center text-sm text-muted">Nenhuma tarefa com erro.</p>
+            <ul class="space-y-2">
+                <template x-for="j in sistema.erros" :key="j.id">
+                    <li class="card flex flex-wrap items-start justify-between gap-3 p-3">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium" x-text="j.tipo"></p>
+                            <p class="text-[13px] break-words text-muted" x-text="j.erro"></p>
+                            <p class="text-xs text-muted" x-text="j.tentativas + ' tentativa(s) · ' + quando(j.quando)"></p>
+                        </div>
+                        <button type="button" class="btn btn-ghost" @click="repetir(j.id)"><i x-icon="'repeat'"></i> Repetir</button>
+                    </li>
+                </template>
+            </ul>
+        </section>
+
+        <section>
+            <h2 class="section-title">Últimas buscas</h2>
+            <ul class="divide-y divide-line rounded-xl border border-line text-sm">
+                <template x-for="(b, i) in sistema.ultimas_buscas" :key="i">
+                    <li class="flex flex-wrap justify-between gap-2 p-3">
+                        <span class="min-w-0 break-words" x-text="({ maps: 'Maps', instagram: 'Instagram', instagram_perfil: 'Perfis' })[b.tipo] + ': ' + b.termo + (b.bairro ? ' · ' + b.bairro : '')"></span>
+                        <span class="text-muted tabular-nums" x-text="b.status + ' · ' + b.itens + ' itens · US$ ' + Number(b.custo_usd).toFixed(3)"></span>
+                    </li>
+                </template>
+                <li x-show="!sistema.ultimas_buscas.length" class="p-4 text-center text-muted">Nenhuma busca ainda.</li>
+            </ul>
+        </section>
+    </div>
 </div>

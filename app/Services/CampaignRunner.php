@@ -16,7 +16,7 @@ final class CampaignRunner
     private const PLACES_PER_NEIGHBORHOOD = 20;
     /** Na tabela de bairros varridos, a cidade toda (campanha sem bairros). */
     private const CITY = '';
-    public const SOURCES = ['maps', 'instagram_busca', 'instagram'];
+    public const SOURCES = ['maps', 'instagram_busca', 'instagram', 'pagespeed'];
     /** Na rotina, repetir a mesma busca de perfis antes disso é pagar pelos mesmos resultados. */
     private const INSTAGRAM_EVERY_DAYS = 7;
 
@@ -33,7 +33,7 @@ final class CampaignRunner
 
     /**
      * Fontes ligadas na campanha: maps (Google Maps), instagram_busca (procurar perfis) e
-     * instagram (ler o perfil dos leads). Sem escolha gravada, todas.
+     * instagram (ler o perfil dos leads) e pagespeed (medir o site). Sem escolha gravada, todas.
      *
      * @param array<string,mixed> $campaign
      * @return list<string>

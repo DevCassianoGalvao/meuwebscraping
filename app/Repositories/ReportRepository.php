@@ -52,7 +52,7 @@ final class ReportRepository
         } elseif (($f['canal'] ?? '') === 'email') {
             $where[] = 'c.email IS NOT NULL';
         }
-        if (in_array($f['fonte'] ?? '', ['google_maps', 'instagram'], true)) {
+        if (in_array($f['fonte'] ?? '', ['google_maps', 'instagram', 'tiktok', 'cnpj'], true)) {
             $where[] = 'c.fonte = :fonte';
             $params['fonte'] = $f['fonte'];
         }

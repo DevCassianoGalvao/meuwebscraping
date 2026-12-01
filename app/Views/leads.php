@@ -36,7 +36,7 @@
         <details class="sm:col-span-2 lg:col-span-4" :open="avancado">
             <summary class="flex min-h-11 items-center gap-1 text-[13px] text-muted sm:min-h-9" @click="avancado = !avancado"><i x-icon="'filter'"></i> Mais filtros</summary>
             <div class="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-4">
-                <label class="label">Fonte<select class="input" x-model="f.fonte"><option value="">Todas</option><option value="google_maps">Google Maps</option><option value="instagram">Instagram</option></select></label>
+                <label class="label">Fonte<select class="input" x-model="f.fonte"><option value="">Todas</option><option value="google_maps">Google Maps</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="cnpj">CNPJ</option></select></label>
                 <label class="label">Contato<select class="input" x-model="f.canal"><option value="">Qualquer</option><option value="whatsapp">Com telefone</option><option value="email">Com e-mail</option></select></label>
                 <label class="label">Nicho (categoria)<input class="input" x-model="f.nicho" @input.debounce.500ms="buscar(1)"></label>
                 <label class="label">Bairro<input class="input" x-model="f.bairro" @input.debounce.500ms="buscar(1)"></label>
@@ -75,7 +75,7 @@
                         <span x-text="l.local || 'sem local'"></span>
                         <template x-if="l.nota !== null"><span class="flex items-center gap-1"><span aria-hidden="true">·</span><i x-icon="'star'" class="text-warn"></i><span class="tabular-nums" x-text="nota(l.nota) + ' (' + (l.avaliacoes ?? 0) + ')'"></span></span></template>
                         <span aria-hidden="true">·</span><span class="tabular-nums" x-text="(l.total ?? '?') + ' pts'"></span>
-                        <span aria-hidden="true">·</span><span x-text="l.fonte === 'instagram' ? 'Instagram' : 'Google Maps'"></span>
+                        <span aria-hidden="true">·</span><span x-text="({ instagram: 'Instagram', tiktok: 'TikTok', cnpj: 'CNPJ' })[l.fonte] || 'Google Maps'"></span>
                     </p>
                     <div class="mt-2 flex flex-wrap gap-1.5">
                         <span class="badge" :class="l.etapa === 'novo' ? 'badge-off' : 'badge-accent'" x-text="etapa(l.etapa)"></span>

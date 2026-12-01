@@ -43,6 +43,16 @@ final class Searches
         ], $this->instagram->profilesUsd(count($usernames)));
     }
 
+    /**
+     * Busca de uma fonte opcional (tiktok, anuncios, cnpj).
+     *
+     * @param array<string,mixed> $params
+     */
+    public function createKind(string $type, string $term, int $campaignId, array $params, float $estimate, ?string $city = null, ?string $uf = null): int
+    {
+        return $this->create($type, mb_substr($term, 0, 190), $campaignId, $params, $estimate, $city, $uf);
+    }
+
     /** @param array<string,mixed> $params */
     private function create(string $type, string $term, int $campaignId, array $params, float $estimate, ?string $city = null, ?string $uf = null): int
     {

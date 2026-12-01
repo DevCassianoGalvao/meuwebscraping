@@ -55,6 +55,7 @@ use App\Services\Jobs\ApifyImportJob;
 use App\Services\Jobs\ApifyPollJob;
 use App\Services\Jobs\ApifyStartJob;
 use App\Services\Jobs\DiagnoseJob;
+use App\Services\Jobs\EnrichCnpjJob;
 use App\Services\Jobs\EnrichContactsJob;
 use App\Services\Jobs\EnrichInstagramJob;
 use App\Services\Jobs\InstagramBatch;
@@ -81,6 +82,11 @@ use App\Services\SettingsCards;
 use App\Services\StrategyWriter;
 use App\Services\Suppression;
 use App\Sources\ApifyConnectionTest;
+use App\Sources\BrasilApi;
+use App\Sources\CnpjKind;
+use App\Sources\MetaAdsKind;
+use App\Sources\OptionalApify;
+use App\Sources\TikTokKind;
 use App\Sources\ContactSource;
 use App\Sources\GoogleMapsSearch;
 use App\Sources\GoogleMapsSource;
@@ -187,6 +193,8 @@ $c->set(InstagramBatch::class, static fn (Container $c) => new InstagramBatch(
     $c->get(CampaignRepository::class), $c->get(CompanyRepository::class), $c->get(Searches::class),
     $c->get(MetaInstagram::class), $c->get(SettingsCards::class), $c->get(JobQueue::class),
 ));
+$c->set(BrasilApi::class, static fn () => new BrasilApi(new Client(['http_errors' => false])));
+$c->set(OptionalApify::class, static fn (Container $c) => new OptionalApify($c->get('apify.config')['opcionais']));
 // Um por searches.tipo.
 $c->set('apify.kinds', static fn (Container $c) => [
     'maps' => new MapsKind(
@@ -198,6 +206,9 @@ $c->set('apify.kinds', static fn (Container $c) => [
     'instagram_perfil' => new InstagramProfileKind(
         $c->get(InstagramApify::class), $c->get(InstagramProfiles::class), $c->get(CompanyRepository::class),
     ),
+    'tiktok' => new TikTokKind($c->get(OptionalApify::class), $c->get(LeadImporter::class), $c->get(CompanyRepository::class), $c->get(Link::class)),
+    'anuncios' => new MetaAdsKind($c->get(OptionalApify::class), $c->get(CompanyRepository::class), $c->get(JobQueue::class)),
+    'cnpj' => new CnpjKind($c->get(OptionalApify::class), $c->get(LeadImporter::class), $c->get(JobQueue::class)),
 ]);
 $c->set(ApifyWebhook::class, static fn (Container $c) => new ApifyWebhook(
     $c->get(SettingsCards::class), $c->get(Settings::class), $c->get(CollectionRepository::class), $c->get(JobQueue::class),
@@ -235,6 +246,9 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
         $c->get('apify.kinds'),
     ),
     'instagram.batch' => static fn () => $c->get(InstagramBatch::class),
+    'enrich.cnpj' => static fn () => new EnrichCnpjJob(
+        $c->get(CompanyRepository::class), $c->get(BrasilApi::class), $c->get(JobQueue::class),
+    ),
     'enrich.pagespeed' => static fn () => new PageSpeedJob(
         $c->get(CompanyRepository::class), $c->get(PageSpeed::class), $c->get(JobQueue::class),
     ),
@@ -276,6 +290,7 @@ $c->set(LeadActions::class, static fn (Container $c) => new LeadActions(
 $c->set(CampaignRunner::class, static fn (Container $c) => new CampaignRunner(
     $c->get(CampaignRepository::class), $c->get(Searches::class), $c->get(GoogleMapsSearch::class),
     $c->get(SpendLedger::class), $c->get(SettingsCards::class), $c->get(AuditLogRepository::class), $c->get(InstagramApify::class),
+    $c->get(OptionalApify::class),
 ));
 $c->set(DailyRoutine::class, static fn (Container $c) => new DailyRoutine(
     $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),

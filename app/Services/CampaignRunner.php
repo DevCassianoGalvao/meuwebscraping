@@ -9,6 +9,7 @@ use App\Repositories\CampaignRepository;
 use App\Services\Apify\SpendLedger;
 use App\Sources\GoogleMapsSearch;
 use App\Sources\InstagramApify;
+use App\Sources\OptionalApify;
 
 /** Dispara a coleta de uma campanha: um run por bairro, até o limite de lugares do dia. */
 final class CampaignRunner
@@ -16,7 +17,10 @@ final class CampaignRunner
     private const PLACES_PER_NEIGHBORHOOD = 20;
     /** Na tabela de bairros varridos, a cidade toda (campanha sem bairros). */
     private const CITY = '';
-    public const SOURCES = ['maps', 'instagram_busca', 'instagram', 'pagespeed'];
+    public const SOURCES = ['maps', 'instagram_busca', 'instagram', 'pagespeed', 'tiktok', 'anuncios', 'cnpj'];
+    /** Sem escolha gravada. TikTok, anúncios e CNPJ são opcionais: só quando ligados na campanha. */
+    public const DEFAULT_SOURCES = ['maps', 'instagram_busca', 'instagram', 'pagespeed'];
+    public const OPTIONAL = ['tiktok', 'anuncios', 'cnpj'];
     /** Na rotina, repetir a mesma busca de perfis antes disso é pagar pelos mesmos resultados. */
     private const INSTAGRAM_EVERY_DAYS = 7;
 
@@ -28,12 +32,13 @@ final class CampaignRunner
         private readonly SettingsCards $cards,
         private readonly AuditLogRepository $audit,
         private readonly InstagramApify $instagram,
+        private readonly OptionalApify $optional,
     ) {
     }
 
     /**
      * Fontes ligadas na campanha: maps (Google Maps), instagram_busca (procurar perfis) e
-     * instagram (ler o perfil dos leads) e pagespeed (medir o site). Sem escolha gravada, todas.
+     * instagram (ler o perfil dos leads), pagespeed (medir o site) e os opcionais tiktok, anuncios e cnpj.
      *
      * @param array<string,mixed> $campaign
      * @return list<string>
@@ -43,7 +48,7 @@ final class CampaignRunner
         $sources = json_decode((string) ($campaign['fontes_json'] ?? ''), true);
         $sources = is_array($sources) ? array_values(array_intersect(self::SOURCES, $sources)) : [];
 
-        return $sources !== [] ? $sources : self::SOURCES;
+        return $sources !== [] ? $sources : self::DEFAULT_SOURCES;
     }
 
     /**
@@ -74,11 +79,69 @@ final class CampaignRunner
             [$targets, $perTerm, $places, $cost] = [[], 0, 0, 0.0];
         }
         $instagram = $this->instagramPlan($campaign, $places_override);
+        $extras = $this->extrasPlan($campaign, $places_override);
 
         return [
             'alvos' => $targets, 'por_termo' => $perTerm, 'lugares' => $places,
-            'custo_usd' => round($cost + ($instagram['custo_usd'] ?? 0), 4), 'instagram' => $instagram,
+            'custo_usd' => round($cost + ($instagram['custo_usd'] ?? 0) + array_sum(array_column($extras, 'custo_usd')), 4),
+            'instagram' => $instagram, 'extras' => $extras,
         ];
+    }
+
+    /**
+     * TikTok, Biblioteca de Anúncios e CNPJ, quando ligados. Na rotina respeitam o intervalo de cada
+     * fonte (7 ou 14 dias); pela tela, buscam sempre.
+     *
+     * @param array<string,mixed> $campaign
+     * @return list<array{fonte:string, termo:string, params:array<string,mixed>, custo_usd:float}>
+     */
+    private function extrasPlan(array $campaign, ?int $limit): array
+    {
+        $sources = self::sources($campaign);
+        $terms = array_values(json_decode((string) $campaign['termos_json'], true) ?: []);
+        $queries = array_map(static fn (string $t) => trim("{$t} {$campaign['cidade']}"), $terms);
+        $plans = [];
+        foreach (self::OPTIONAL as $source) {
+            if (!in_array($source, $sources, true) || $queries === []) {
+                continue;
+            }
+            $days = $this->campaigns->daysSinceSearch((int) $campaign['id'], $source);
+            if ($limit === null && $days !== null && $days < $this->optional->every($source)) {
+                continue;
+            }
+            $total = $limit === null ? $this->optional->limit($source) : min($this->optional->limit($source), $limit);
+            $params = match ($source) {
+                'tiktok' => ['buscas' => $queries, 'limite' => max(1, intdiv($total, count($queries))), 'lugares' => $this->places($campaign)],
+                'anuncios' => ['buscas' => $queries, 'limite' => $total],
+                'cnpj' => trim((string) ($campaign['cnae'] ?? '')) === '' ? null
+                    : ['cnae' => trim((string) $campaign['cnae']), 'uf' => $campaign['uf'], 'municipio' => $campaign['cidade'], 'dias' => 90, 'limite' => $total],
+            };
+            if ($params === null) {
+                continue;
+            }
+            $results = $source === 'tiktok' ? $params['limite'] * count($queries) : $params['limite'];
+            $plans[] = [
+                'fonte' => $source,
+                'termo' => $source === 'cnpj' ? "CNAE {$params['cnae']} em {$campaign['cidade']}" : implode(', ', $queries),
+                'params' => $params,
+                'custo_usd' => $this->optional->usd($source, $results),
+            ];
+        }
+
+        return $plans;
+    }
+
+    /**
+     * @param array<string,mixed> $campaign
+     * @return list<string> cidade e bairros, quando a campanha só quer perfis que citam o lugar
+     */
+    private function places(array $campaign): array
+    {
+        $filters = json_decode((string) $campaign['filtros_json'], true) ?: [];
+
+        return ($filters['instagram_so_cidade'] ?? true)
+            ? [$campaign['cidade'], ...(json_decode((string) $campaign['bairros_json'], true) ?: [])]
+            : [];
     }
 
     /**
@@ -92,7 +155,7 @@ final class CampaignRunner
         if (!in_array('instagram_busca', self::sources($campaign), true)) {
             return null;
         }
-        $days = $this->campaigns->daysSinceInstagramSearch((int) $campaign['id']);
+        $days = $this->campaigns->daysSinceSearch((int) $campaign['id'], 'instagram');
         if ($limit === null && $days !== null && $days < self::INSTAGRAM_EVERY_DAYS) {
             return null;
         }
@@ -140,7 +203,7 @@ final class CampaignRunner
         }
         $sample = $places !== null && $places < (int) $this->cards->value('coleta', 'lugares_dia');
         $plan = $this->plan($campaign, $places);
-        if ($plan['alvos'] === [] && $plan['instagram'] === null) {
+        if ($plan['alvos'] === [] && $plan['instagram'] === null && $plan['extras'] === []) {
             return 0;
         }
         // Checagem rápida pelo registro local; o job confere de novo com a conta da Apify.
@@ -163,20 +226,19 @@ final class CampaignRunner
             $swept[] = $target;
         }
         if ($plan['instagram'] !== null) {
-            $filters = json_decode((string) $campaign['filtros_json'], true) ?: [];
-            $places = ($filters['instagram_so_cidade'] ?? true)
-                ? [$campaign['cidade'], ...(json_decode((string) $campaign['bairros_json'], true) ?: [])]
-                : [];
             $this->searches->createInstagram(
-                $plan['instagram']['termos'], $campaign['cidade'], $campaign['uf'], $plan['instagram']['por_termo'], $places, $campaignId,
+                $plan['instagram']['termos'], $campaign['cidade'], $campaign['uf'], $plan['instagram']['por_termo'], $this->places($campaign), $campaignId,
             );
+        }
+        foreach ($plan['extras'] as $extra) {
+            $this->searches->createKind($extra['fonte'], $extra['termo'], $campaignId, $extra['params'], $extra['custo_usd'], $campaign['cidade'], $campaign['uf']);
         }
         if (!$sample && $plan['alvos'] !== []) {
             $this->campaigns->update($campaignId, [
                 'bairros_varridos_json' => json_encode(array_values(array_unique($swept)), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ]);
         }
-        $count = count($plan['alvos']) + ($plan['instagram'] === null ? 0 : 1);
+        $count = count($plan['alvos']) + ($plan['instagram'] === null ? 0 : 1) + count($plan['extras']);
         $this->audit->add($origin, 'campanhas.rodar', ['id' => $campaignId, 'buscas' => $count], 'ok');
 
         return $count;

@@ -184,7 +184,7 @@ final class LeadView
                 'termos' => json_decode((string) $current['termos_json'], true), 'bairros' => json_decode((string) $current['bairros_json'], true),
                 'playbook_id' => (int) $current['playbook_id'], 'nota_minima' => (int) $current['nota_minima'],
                 'leads_por_dia' => (int) $current['leads_por_dia'], 'dias' => explode(',', $current['dias_semana']),
-                'ativa' => $current['status'] === 'ativa', 'fontes' => CampaignRunner::sources($current),
+                'ativa' => $current['status'] === 'ativa', 'fontes' => CampaignRunner::sources($current), 'cnae' => (string) ($current['cnae'] ?? ''),
             ] + $filters;
         }
         $input = array_replace($base, $args);

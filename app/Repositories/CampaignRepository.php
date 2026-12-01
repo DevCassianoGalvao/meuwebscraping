@@ -76,7 +76,7 @@ final class CampaignRepository
     public function lastYield(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT DATE(MAX(created_at)) FROM searches WHERE campaign_id = :id AND status = 'pronto' AND tipo IN ('maps', 'instagram')"
+            "SELECT DATE(MAX(created_at)) FROM searches WHERE campaign_id = :id AND status = 'pronto' AND tipo IN ('maps', 'instagram', 'tiktok', 'cnpj')"
         );
         $stmt->execute(['id' => $id]);
         $day = $stmt->fetchColumn();
@@ -91,7 +91,7 @@ final class CampaignRepository
              JOIN apify_runs a ON a.search_id = b.id
              JOIN raw_payloads r ON r.apify_run_id = a.id
              JOIN companies c ON c.id = r.company_id
-             WHERE b.campaign_id = :id AND b.status = 'pronto' AND b.tipo IN ('maps', 'instagram') AND DATE(b.created_at) = :dia"
+             WHERE b.campaign_id = :id AND b.status = 'pronto' AND b.tipo IN ('maps', 'instagram', 'tiktok', 'cnpj') AND DATE(b.created_at) = :dia"
         );
         $stmt->execute(['id' => $id, 'dia' => $day]);
         $row = $stmt->fetch();
@@ -191,14 +191,14 @@ final class CampaignRepository
         return (int) $stmt->fetchColumn() > 0;
     }
 
-    /** Há quantos dias foi a última busca de perfis que não falhou (null = nunca). */
-    public function daysSinceInstagramSearch(int $campaignId): ?int
+    /** Há quantos dias foi a última busca deste tipo que não falhou (null = nunca). */
+    public function daysSinceSearch(int $campaignId, string $type): ?int
     {
         $stmt = $this->pdo->prepare(
             "SELECT DATEDIFF(CURDATE(), DATE(MAX(created_at))) FROM searches
-             WHERE campaign_id = :id AND tipo = 'instagram' AND status NOT IN ('falhou', 'bloqueada')"
+             WHERE campaign_id = :id AND tipo = :tipo AND status NOT IN ('falhou', 'bloqueada')"
         );
-        $stmt->execute(['id' => $campaignId]);
+        $stmt->execute(['id' => $campaignId, 'tipo' => $type]);
         $days = $stmt->fetchColumn();
 
         return $days === null || $days === false ? null : (int) $days;
@@ -209,7 +209,7 @@ final class CampaignRepository
         return (int) $this->pdo->query(
             "SELECT COUNT(*) FROM jobs WHERE status IN ('pendente', 'executando')
              AND (tipo = 'instagram.batch'
-                  OR (tipo IN ('enrich.contacts', 'enrich.instagram', 'diagnose') AND executar_em <= NOW()))"
+                  OR (tipo IN ('enrich.contacts', 'enrich.instagram', 'enrich.cnpj', 'diagnose') AND executar_em <= NOW()))"
         )->fetchColumn();
     }
 }

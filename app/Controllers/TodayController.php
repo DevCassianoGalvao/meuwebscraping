@@ -73,7 +73,10 @@ final class TodayController extends Controller
             'email' => $company['email'],
             'nota' => $company['nota'] === null ? null : (float) $company['nota'],
             'avaliacoes' => $company['avaliacoes'],
-            'fonte' => ['google_maps' => 'Google Maps', 'instagram' => 'Instagram'][$company['fonte']] ?? $company['fonte'],
+            'fonte' => ['google_maps' => 'Google Maps', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'cnpj' => 'Cadastro do CNPJ'][$company['fonte']] ?? $company['fonte'],
+            'tiktok' => $company['tiktok'],
+            'anuncia' => isset($this->container->get(CompanyRepository::class)->socialProfiles($id)['meta_ads']),
+            'data_abertura' => $company['data_abertura'],
             // Só links http(s): o endereço vem de fora.
             'maps_url' => self::safeUrl($company['maps_url']),
             'site' => self::safeUrl($company['website']),

@@ -45,10 +45,12 @@ final class Diagnosis
         $fromMaps = $company['place_id'] !== null;
 
         // Perfil lido de verdade (e não só uma tentativa que falhou).
-        $profileRead = $instagram !== null && ($instagram['seguidores'] ?? null) !== null;
+        $profileRead = ($instagram !== null && ($instagram['seguidores'] ?? null) !== null)
+            || (($social['tiktok']['seguidores'] ?? null) !== null);
         $noOwnLink = $bioLink === '' || $this->links->isSocial($bioLink);
         if ($website === '' && $noOwnLink && ($fromMaps || $profileRead)) {
-            $evidence = $fromMaps ? 'Perfil no Google Maps sem site cadastrado' : 'Perfil do Instagram sem link para um site';
+            $evidence = $fromMaps ? 'Perfil no Google Maps sem site cadastrado'
+                : ($instagram !== null ? 'Perfil do Instagram sem link para um site' : 'Perfil do TikTok sem link para um site');
             $add('sem_site', $evidence . ($bioLink !== '' ? "; bio do Instagram leva a {$bioLink}" : ''));
         }
         if ($website !== '' && !$ownSite) {

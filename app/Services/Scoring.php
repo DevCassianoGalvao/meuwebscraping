@@ -60,6 +60,7 @@ final class Scoring
 
         $points = $tier((int) ($company['avaliacoes'] ?? 0), [200 => 12, 100 => 10, 50 => 7, 15 => 4, 1 => 2]);
         $followers = max(0, ...array_values(array_map(static fn (array $p) => (int) ($p['seguidores'] ?? 0), $social)) ?: [0]);
+        // Um "seguidor" de anúncios não existe: a linha meta_ads não tem seguidores.
         $points += $tier($followers, [10000 => 8, 3000 => 6, 1000 => 4, 1 => 2]);
         $points += match (mb_strtoupper((string) ($company['porte'] ?? ''))) {
             'EPP', 'DEMAIS', 'MÉDIO', 'GRANDE' => 8,
@@ -67,7 +68,10 @@ final class Scoring
             'MEI' => 2,
             default => 0,
         };
-        // Anúncios ativos na Meta entram aqui quando a fonte existir (Fase 3).
+        // Quem anuncia na Meta tem verba (Biblioteca de Anúncios).
+        if (isset($social['meta_ads'])) {
+            $points += 8;
+        }
 
         return min(25, $points);
     }

@@ -33,7 +33,8 @@ final class EditarCampanha extends Tool
             'nota_minima' => self::int('Score mínimo para entrar na fila', 0, 100),
             'leads_por_dia' => self::int('Leads por dia', 1, 120),
             'dias' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5], 'description' => 'Dias úteis: 1 = segunda'],
-            'fontes' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['maps', 'instagram_busca', 'instagram', 'pagespeed']], 'description' => 'maps = Google Maps; instagram_busca = procurar perfis; instagram = ler o perfil dos leads; pagespeed = medir o site'],
+            'fontes' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['maps', 'instagram_busca', 'instagram', 'pagespeed', 'tiktok', 'anuncios', 'cnpj']], 'description' => 'maps = Google Maps; instagram_busca = procurar perfis; instagram = ler o perfil dos leads; pagespeed = medir o site; opcionais: tiktok, anuncios (Biblioteca da Meta), cnpj (empresas novas, exige cnae)'],
+            'cnae' => self::str('CNAE ou prefixo para o radar de CNPJ, ex.: 8630'),
             'instagram_so_cidade' => self::bool('Na busca do Instagram, só perfis que citam a cidade ou um bairro'),
         ];
     }

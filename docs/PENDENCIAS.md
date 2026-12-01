@@ -23,10 +23,7 @@ Fundação, protótipo, Configurações e primeiro acesso, Apify e fila, importa
 - Busca avulsa separada: uma campanha pausada + **Rodar agora** faz o mesmo, com custo estimado antes.
 - Preços por módulo: a tabela existe, mas não entra em mensagem nem em score (decisão do PRD).
 
-## Fontes opcionais ainda não ligadas
-
-- [ ] CNPJ (radar de empresas novas na Apify + BrasilAPI, e-mail de contador, sinal `empresa_nova`).
-- [ ] TikTok (vendedores sem site) e Biblioteca de Anúncios da Meta (anúncios ativos somam em Capacidade), desligados por padrão.
+- [x] **Fontes opcionais por campanha** (desligadas por padrão): TikTok (vendedores, sinal `vendedor_tiktok_sem_site`), Biblioteca de Anúncios da Meta (quem anuncia soma em Capacidade) e CNPJ novos por CNAE (contatos pela BrasilAPI, e-mail de contador marcado, sinal `empresa_nova`). A rotina repete TikTok e anúncios a cada 7 dias e o CNPJ a cada 14.
 
 ## Validar em produção (com o dono)
 

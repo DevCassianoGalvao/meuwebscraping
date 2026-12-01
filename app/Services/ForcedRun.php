@@ -21,7 +21,7 @@ final class ForcedRun
     public const WRITERS = ['mcp', 'api', 'template'];
     private const KEY = 'rodada.forcada';
     private const GIVE_UP_SECONDS = 1800;
-    private const LEAD_JOBS = ['enrich.contacts', 'enrich.instagram', 'enrich.pagespeed', 'instagram.batch', 'diagnose'];
+    private const LEAD_JOBS = ['enrich.contacts', 'enrich.instagram', 'enrich.pagespeed', 'enrich.cnpj', 'instagram.batch', 'diagnose'];
 
     private readonly Closure $clock;
 

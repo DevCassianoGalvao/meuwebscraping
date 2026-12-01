@@ -25,10 +25,13 @@
                         <div class="flex min-w-0 items-center gap-2"><i x-icon="'mail'" class="text-muted"></i><span class="truncate" x-text="ficha.email || 'sem e-mail'"></span></div>
                         <div class="flex items-center gap-2"><i x-icon="'star'" class="text-muted"></i><span x-text="ficha.nota === null ? 'sem avaliações' : nota(ficha.nota) + ' com ' + (ficha.avaliacoes ?? 0) + ' avaliações'"></span></div>
                         <div class="flex items-center gap-2"><i x-icon="'briefcase'" class="text-muted"></i><span x-text="'Fonte: ' + ficha.fonte"></span></div>
+                        <div x-show="ficha.anuncia" class="flex items-center gap-2 text-ok"><i x-icon="'target'"></i><span>Anuncia na Meta agora</span></div>
+                        <div x-show="ficha.data_abertura" class="flex items-center gap-2"><i x-icon="'calendar-days'" class="text-muted"></i><span x-text="'CNPJ aberto em ' + dia(ficha.data_abertura || '') + '/' + (ficha.data_abertura || '').slice(0, 4)"></span></div>
                     </dl>
                     <div class="mt-3 flex flex-wrap gap-2">
                         <a x-show="ficha.maps_url" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="ficha.maps_url"><i x-icon="'map-pin'"></i> Maps</a>
                         <a x-show="ficha.site" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="ficha.site"><i x-icon="'globe'"></i> Site</a>
+                        <a x-show="ficha.tiktok" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="'https://www.tiktok.com/@' + encodeURIComponent(ficha.tiktok)"><i x-icon="'at-sign'"></i> TikTok</a>
                         <a x-show="ficha.instagram" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="'https://www.instagram.com/' + encodeURIComponent(ficha.instagram) + '/'"><i x-icon="'at-sign'"></i> Instagram</a>
                     </div>
                 </section>

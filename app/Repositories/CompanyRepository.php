@@ -17,7 +17,7 @@ final class CompanyRepository
     ];
 
     /** Ordem da deduplicação definida no PRD. */
-    private const MATCH_ORDER = ['place_id', 'cnpj', 'dominio', 'telefone_normalizado', 'instagram'];
+    private const MATCH_ORDER = ['place_id', 'cnpj', 'dominio', 'telefone_normalizado', 'instagram', 'tiktok'];
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -236,6 +236,53 @@ final class CompanyRepository
         );
 
         return $row === null ? null : \App\Services\CampaignRunner::sources($row);
+    }
+
+    public function markSeller(int $companyId): void
+    {
+        $this->pdo->prepare("UPDATE social_profiles SET is_seller = 1 WHERE company_id = ? AND rede = 'tiktok'")->execute([$companyId]);
+    }
+
+    /**
+     * Leads da campanha cujo nome (ou @) bate com a página anunciante.
+     *
+     * @return list<int>
+     */
+    public function matchAdvertiser(int $campaignId, string $pageName, string $slug): array
+    {
+        $fold = static fn (string $t) => (string) preg_replace('/[^a-z0-9]/', '', strtr(mb_strtolower($t), [
+            'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c',
+        ]));
+        $page = $fold($pageName);
+        if (mb_strlen($page) < 5) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT DISTINCT c.id, c.nome, c.instagram FROM companies c
+             JOIN raw_payloads r ON r.company_id = c.id JOIN apify_runs a ON a.id = r.apify_run_id JOIN searches b ON b.id = a.search_id
+             WHERE b.campaign_id = :campanha AND c.anonimizado_em IS NULL'
+        );
+        $stmt->execute(['campanha' => $campaignId]);
+        $ids = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $name = $fold((string) preg_split('/\s+[-–|•]\s+/u', (string) $row['nome'])[0]);
+            $sameHandle = $slug !== '' && $row['instagram'] !== null && $fold((string) $row['instagram']) === $fold($slug);
+            if ($sameHandle || ($name !== '' && mb_strlen($name) >= 5 && ($name === $page || str_contains($page, $name) || str_contains($name, $page)))) {
+                $ids[] = (int) $row['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /** O mesmo e-mail em vários CNPJs costuma ser do contador que abriu as empresas. */
+    public function flagAccountantEmail(string $email): void
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM companies WHERE email = ? AND cnpj IS NOT NULL');
+        $stmt->execute([$email]);
+        if ((int) $stmt->fetchColumn() >= 2) {
+            $this->pdo->prepare('UPDATE companies SET email_provavel_contador = 1 WHERE email = ?')->execute([$email]);
+        }
     }
 
     /** Playbook preferido da campanha que encontrou a empresa. */

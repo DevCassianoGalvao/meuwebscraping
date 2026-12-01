@@ -152,6 +152,11 @@
                         <label class="flex min-h-11 items-center justify-between gap-3 text-sm" x-show="form.fontes.includes('instagram_busca')">Só perfis que citam a cidade ou um bairro<input type="checkbox" class="switch" x-model="form.instagram_so_cidade"></label>
                         <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Ler o Instagram dos leads (bio, seguidores, último post)<input type="checkbox" class="switch" :checked="form.fontes.includes('instagram')" @change="fonte('instagram')"></label>
                         <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Medir a velocidade do site no celular (PageSpeed, grátis)<input type="checkbox" class="switch" :checked="form.fontes.includes('pagespeed')" @change="fonte('pagespeed')"></label>
+                        <p class="mt-2 text-[13px] text-muted">Opcionais (desligados por padrão, gastam crédito da Apify):</p>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">TikTok: perfis de quem posta sobre o termo e a cidade<input type="checkbox" class="switch" :checked="form.fontes.includes('tiktok')" @change="fonte('tiktok')"></label>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Biblioteca de Anúncios da Meta: marca quem já anuncia<input type="checkbox" class="switch" :checked="form.fontes.includes('anuncios')" @change="fonte('anuncios')"></label>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">CNPJ: empresas abertas nos últimos 90 dias<input type="checkbox" class="switch" :checked="form.fontes.includes('cnpj')" @change="fonte('cnpj')"></label>
+                        <label class="label" x-show="form.fontes.includes('cnpj')">CNAE (código ou começo dele)<input class="input" x-model="form.cnae" placeholder="8630 (clínicas) ou 8630-5/04"><span class="text-xs text-danger" x-text="erros.cnae"></span></label>
                         <span class="text-xs text-danger" x-text="erros.fontes"></span>
                     </fieldset>
 

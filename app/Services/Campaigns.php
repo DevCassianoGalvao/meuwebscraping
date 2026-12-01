@@ -57,6 +57,7 @@ final class Campaigns
         $perDay = $int('leads_por_dia', 30, 1, 120);
         $minReviews = $int('min_avaliacoes', 0, 0, 100000);
         $playbook = (int) ($input['playbook_id'] ?? 0);
+        $cnae = mb_substr(preg_replace('/[^\d\/.-]/', '', $text('cnae')), 0, 20);
 
         $errors = [];
         if ($name === '' || mb_strlen($name) > 120) {
@@ -89,8 +90,11 @@ final class Campaigns
         $sources = null;
         if (array_key_exists('fontes', $input)) {
             $sources = array_values(array_intersect(CampaignRunner::SOURCES, (array) $input['fontes']));
-            if (array_intersect(['maps', 'instagram_busca'], $sources) === []) {
-                $errors['fontes'] = 'Ligue o Google Maps ou a busca no Instagram.';
+            if (array_intersect(['maps', 'instagram_busca', 'tiktok', 'cnpj'], $sources) === []) {
+                $errors['fontes'] = 'Ligue ao menos uma fonte que encontra leads (Maps, Instagram, TikTok ou CNPJ).';
+            }
+            if (in_array('cnpj', $sources, true) && $cnae === '') {
+                $errors['cnae'] = 'Informe o CNAE (ou o começo dele, ex.: 8630) para o radar de CNPJ.';
             }
         }
         if ($id !== null && $this->campaigns->find($id) === null) {
@@ -106,6 +110,7 @@ final class Campaigns
             'termos_json' => $json($terms),
             'cidade' => $city,
             'uf' => $uf,
+            'cnae' => $cnae !== '' ? $cnae : null,
             'bairros_json' => $json($list('bairros')),
             'playbook_id' => $playbook ?: null,
             'filtros_json' => $json([
@@ -162,7 +167,7 @@ final class Campaigns
             ? str_replace($source['cidade'], $city, $source['nome'])
             : "{$source['nome']} · {$city}";
 
-        $copy = array_intersect_key($source, array_flip(['termos_json', 'uf', 'playbook_id', 'filtros_json', 'fontes_json', 'nota_minima', 'leads_por_dia', 'dias_semana']));
+        $copy = array_intersect_key($source, array_flip(['termos_json', 'uf', 'cnae', 'playbook_id', 'filtros_json', 'fontes_json', 'nota_minima', 'leads_por_dia', 'dias_semana']));
         $newId = $this->campaigns->insert($copy + [
             'nome' => mb_substr($name, 0, 120), 'cidade' => $city, 'status' => 'pausada',
             'bairros_json' => '[]', 'bairros_varridos_json' => '[]',

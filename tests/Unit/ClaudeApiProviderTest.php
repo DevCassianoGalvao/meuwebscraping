@@ -190,7 +190,20 @@ final class ClaudeApiProviderTest extends SettingsTestCase
             'número inventado' => ['Vocês atendem há 15 anos. Posso mandar exemplos?'],
             'duas perguntas' => ['Posso ligar? Posso mandar exemplos?'],
             'link' => ['Veja www.exemplo.com. Posso mandar mais?'],
+            'cidade que o perfil não informa' => ['Olá, tudo bem? Sou designer aqui em Teresópolis. Posso mostrar meu portfólio?'],
         ];
+    }
+
+    public function test_cidade_de_quem_escreve_so_quando_e_a_mesma_do_perfil_e_do_lead(): void
+    {
+        $text = 'Olá, tudo bem? Sou designer aqui em Nova Friburgo. Posso mostrar meu portfólio?';
+        $lead = self::lead(['cidade' => 'Nova Friburgo']);
+        $lead['perfil']['cidade'] = 'Nova Friburgo';
+        self::assertSame(0.9, StrategyValidator::validate(ClaudeFake::strategy(['whatsapp' => $text, 'confianca' => 0.9]), $lead)['confianca']);
+
+        $other = self::lead(['cidade' => 'Teresópolis']);
+        $other['perfil']['cidade'] = 'Nova Friburgo';
+        self::assertSame(0.5, StrategyValidator::validate(ClaudeFake::strategy(['whatsapp' => $text, 'confianca' => 0.9]), $other)['confianca']);
     }
 
     public function test_dm_curta_sem_link(): void

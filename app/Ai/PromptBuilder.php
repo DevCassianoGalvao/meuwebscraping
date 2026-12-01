@@ -25,6 +25,7 @@ final class PromptBuilder
     6. WhatsApp: até 600 caracteres, sem link.
     7. E-mail: assunto até 60 caracteres, sem caixa alta e sem clickbait. Corpo em texto simples, até 120 palavras, no máximo um link, com identificação completa (nome e assinatura do perfil) e, na última linha, exatamente: "Se não fizer sentido, me avisa que não envio mais."
     8. Follow-ups: dia 3, lembrete curto e gentil no WhatsApp; dia 7, e-mail curto oferecendo apresentar o portfólio, com a mesma linha de saída.
+    8b. Localização: nunca diga onde você mora ou trabalha ("aqui em", "sou de", "da região") a menos que "sua_cidade" do perfil esteja preenchida e seja a mesma cidade do lead. Em campanhas de outras cidades, não mencione cidade nenhuma sobre você.
     9. Os diferenciais que podem aparecer: o cliente fala direto com quem faz; estratégia, design e desenvolvimento com a mesma pessoa; uso de IA para entregar rápido sem modelo pronto. Use no máximo um por mensagem.
     10. "confianca" vai de 0 a 1: quão seguro você está de que a mensagem é específica e correta para esta empresa. Use menos de 0.6 quando faltar fato relevante ou o nicho estiver confuso.
 
@@ -47,6 +48,7 @@ final class PromptBuilder
         $fixed = self::RULES . "\n\nPerfil de quem assina:\n" . self::json([
             'nome' => $profile['nome'] ?? '',
             'apresentacao' => ($profile['apresentacao'] ?? '') ?: TemplateProvider::INTRO,
+            'sua_cidade' => trim((string) ($profile['cidade'] ?? '')) ?: null,
             'assinatura' => $profile['assinatura'] ?? '',
             'tom_de_voz' => $profile['tom'] ?? '',
             'portfolio_por_nicho' => $profile['portfolio'] ?? '',

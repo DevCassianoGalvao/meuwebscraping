@@ -83,6 +83,7 @@ final class StrategyValidator
 
         $confidence = is_numeric($data['confianca'] ?? null) ? max(0.0, min(1.0, (float) $data['confianca'])) : self::REVIEW;
         $suspicious = self::unknownNumbers($all, $lead) !== []
+            || self::claimsWrongCity($all, $lead)
             // O "tudo bem?" do cumprimento não conta como pergunta.
             || substr_count((string) preg_replace('/tudo bem\?/iu', '', $whatsapp), '?') !== 1
             || preg_match('#https?://|www\.#i', $whatsapp);
@@ -119,6 +120,31 @@ final class StrategyValidator
 
         // "2 exemplos", "24 horas" e "3D" são conversa, não fato sobre a empresa.
         return array_values(array_diff($m[0], $k[0], ['1', '2', '3', '24']));
+    }
+
+    /**
+     * "Aqui em X" / "sou de X" sobre quem escreve, sem que X seja a cidade informada no perfil e
+     * a mesma do lead: afirmação que pode ser falsa.
+     *
+     * @param array<string,mixed> $lead
+     */
+    private static function claimsWrongCity(string $message, array $lead): bool
+    {
+        if (!preg_match_all('/\b(?:aqui (?:em|na|no)|sou (?:de|da|do)|moro (?:em|na|no)|trabalho (?:em|na|no))\s+(\p{Lu}[\p{L}]+(?:\s+(?:de |do |da )?\p{Lu}[\p{L}]+)*)/u', $message, $m)) {
+            return false;
+        }
+        $fold = static fn (string $t) => (string) preg_replace('/[^a-z]/', '', strtr(mb_strtolower($t), [
+            'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c',
+        ]));
+        $mine = $fold((string) ($lead['perfil']['cidade'] ?? ''));
+        $theirs = $fold((string) ($lead['empresa']['cidade'] ?? ''));
+        foreach ($m[1] as $place) {
+            if ($mine === '' || $fold($place) !== $mine || $mine !== $theirs) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function words(string $text): int

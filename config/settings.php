@@ -87,6 +87,8 @@ return [
         'campos' => [
             'nome' => ['rotulo' => 'Nome', 'tipo' => 'texto', 'padrao' => 'Cassiano Galvão'],
             'whatsapp' => ['rotulo' => 'WhatsApp', 'tipo' => 'telefone', 'ajuda' => 'Com DDD.'],
+            'cidade' => ['rotulo' => 'Sua cidade (opcional)', 'tipo' => 'texto',
+                'ajuda' => 'A mensagem só diz que você é da região quando o lead é desta mesma cidade. Vazio: nunca fala de onde você é.'],
             'meta_diaria' => ['rotulo' => 'Meta de conversas por dia', 'tipo' => 'number', 'padrao' => '30', 'min' => 1, 'max' => 100, 'inteiro' => true,
                 'ajuda' => 'Sugestão: 20 a 40, para manter o volume humano.'],
             'apresentacao' => ['rotulo' => 'Como você se apresenta', 'tipo' => 'area', 'largo' => true,

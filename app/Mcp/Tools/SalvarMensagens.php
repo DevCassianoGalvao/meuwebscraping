@@ -18,7 +18,7 @@ final class SalvarMensagens extends Tool
     {
         return [
             'id' => self::leadId(),
-            'whatsapp' => self::str('Mensagem de WhatsApp, até 600 caracteres, uma pergunta no final'),
+            'whatsapp' => self::str('Mensagem de WhatsApp, até 600 caracteres: cumprimento com "tudo bem?", apresentação, o que viu e onde, uma pergunta sobre conhecer o trabalho e a oferta do portfólio'),
             'email_assunto' => self::str('Assunto do e-mail, até 60 caracteres'),
             'email_corpo' => self::str('Corpo do e-mail em texto simples, até 120 palavras'),
             'fatos_citados' => self::list('Fatos usados, copiados exatamente de fatos_disponiveis (no máximo 2)'),

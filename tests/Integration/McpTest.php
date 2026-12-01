@@ -189,6 +189,12 @@ final class McpTest extends TestCase
         self::assertSame(['mcp', 'rascunho'], [$row['provider'], $row['status']]);
         self::assertStringContainsString('não envio mais', $row['email_corpo'], 'linha de saída garantida');
         self::assertCount($total - 1, $this->ok('leads_sem_mensagem')['leads']);
+
+        // Texto automático do modelo continua no pacote, para o Claude reescrever (a não ser que peça para tirar).
+        $other = (int) $this->pdo->query("SELECT company_id FROM daily_queue WHERE company_id <> {$this->lead} LIMIT 1")->fetchColumn();
+        $this->c->get(\App\Services\StrategyWriter::class)->writeTemplate($other);
+        self::assertContains($other, array_column($this->ok('leads_sem_mensagem')['leads'], 'id'));
+        self::assertNotContains($other, array_column($this->ok('leads_sem_mensagem', ['incluir_modelo' => false])['leads'], 'id'));
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM outreach')->fetchColumn(), 'nada é enviado');
         self::assertSame(2, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE origem = 'mcp' AND ferramenta = 'salvar_mensagens'")->fetchColumn());
 

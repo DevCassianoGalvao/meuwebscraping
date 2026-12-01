@@ -42,7 +42,27 @@
     palavras(t) { return (t || '').trim() ? t.trim().split(/\s+/).length : 0; },
     dataHora(t) { return t.slice(8, 10) + '/' + t.slice(5, 7) + ' ' + t.slice(11, 16); },
     dia(t) { return t ? t.slice(8, 10) + '/' + t.slice(5, 7) : ''; },
-    wa(numero, texto) { return 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : ''); },
+    /*
+     * WhatsApp Web (computador): abre a conversa direto, sem a tela "Abrir app", sempre na mesma aba
+     * ("whatsapp-web"). No celular, wa.me abre o aplicativo.
+     */
+    waWeb: (() => {
+      try {
+        const salvo = localStorage.getItem('mws.waweb');
+        return salvo === null ? window.matchMedia('(min-width: 768px)').matches : salvo === '1';
+      } catch (e) { return false; }
+    })(),
+    wa(numero, texto) {
+      return this.waWeb
+        ? 'https://web.whatsapp.com/send?phone=' + numero + (texto ? '&text=' + encodeURIComponent(texto) : '')
+        : 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : '');
+    },
+    alvoWa() { return this.waWeb ? 'whatsapp-web' : '_blank'; },
+    relWa() { return this.waWeb ? 'external' : 'noopener noreferrer'; },
+    trocarWaWeb() {
+      this.waWeb = !this.waWeb;
+      try { localStorage.setItem('mws.waweb', this.waWeb ? '1' : '0'); } catch (e) { /* só nesta visita */ }
+    },
     descrever(h) {
       const nomes = {
         nota: 'Anotação', email_aprovado: 'E-mail aprovado para envio', email_cancelado: 'E-mail retirado da fila', email_aberto: 'E-mail aberto no Gmail',

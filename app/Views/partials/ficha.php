@@ -188,12 +188,12 @@
             </div>
 
             <footer class="grid grid-cols-2 gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" x-show="!naFila(ficha.id) && !ficha.suprimido && (ficha.whatsapp_numero || ficha.instagram)">
-                <a x-show="ficha.whatsapp_numero" class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriuFicha()"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                <a x-show="ficha.whatsapp_numero" class="btn btn-whats" :target="alvoWa()" :rel="relWa()" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriuFicha()"><i x-icon="'message-circle'"></i> WhatsApp</a>
                 <a x-show="!ficha.whatsapp_numero && ficha.instagram" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(ficha.instagram)"><i x-icon="'at-sign'"></i> Ver perfil</a>
                 <button type="button" class="btn btn-primary" @click="envieiFicha()"><i x-icon="'check'"></i> <span x-text="ficha.whatsapp_numero ? 'Enviei' : 'Enviei a DM'"></span></button>
             </footer>
             <footer class="grid grid-cols-2 gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" x-show="naFila(ficha.id)">
-                <a x-show="ficha.whatsapp_numero && !naFila(ficha.id)?.aberto" class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriu(naFila(ficha.id))"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                <a x-show="ficha.whatsapp_numero && !naFila(ficha.id)?.aberto" class="btn btn-whats" :target="alvoWa()" :rel="relWa()" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriu(naFila(ficha.id))"><i x-icon="'message-circle'"></i> WhatsApp</a>
                 <button type="button" class="btn btn-primary" x-show="naFila(ficha.id)?.aberto" @click="enviei(naFila(ficha.id))"><i x-icon="'check'"></i> Enviei</button>
                 <button type="button" class="btn btn-quiet" @click="descartar(naFila(ficha.id))"><i x-icon="'trash-2'"></i> Descartar</button>
             </footer>

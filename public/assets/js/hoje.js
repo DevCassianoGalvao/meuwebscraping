@@ -137,7 +137,7 @@ document.addEventListener('alpine:init', () => {
       const l = this.aberta ? this.naFila(this.ficha?.id) : this.visiveis[this.foco];
       if (!l) return;
       if (k === 'w' && l.numero) {
-        window.open(this.wa(l.numero, l.whatsapp), '_blank', 'noopener,noreferrer');
+        window.open(this.wa(l.numero, l.whatsapp), this.alvoWa());
         this.abriu(l);
       } else if (k === 'd' && l.instagram) {
         this.gerarDm(l.id);

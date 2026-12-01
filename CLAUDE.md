@@ -25,7 +25,8 @@ Leia docs/PRD.md antes de qualquer tarefa. Trabalhe uma fase por vez, na ordem d
 - Toda integração externa atrás de interface (app/Sources, app/Ai)
 - Ferramentas MCP em app/Mcp/Tools chamam os mesmos Services das telas;
   toda escrita vai para audit_log; nenhuma ferramenta envia mensagens
-- Nunca enviar WhatsApp ou DM automaticamente; DM só é gerada sob demanda
+- O sistema nunca envia WhatsApp ou DM sozinho; DM só é gerada sob demanda. O envio pelo WhatsApp Web
+  só acontece pela skill skills/enviar-whatsapp, iniciada pelo Cassiano e com ele presente
 - Nunca enviar e-mail sem aprovação e sem checar a tabela suppression
 - Nenhum scraper recebe login de Instagram
 - Interface segue a seção Design e UX do PRD; tudo em pt-BR e responsivo

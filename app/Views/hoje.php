@@ -51,7 +51,7 @@
                     </details>
                     <div class="mt-3 flex flex-wrap gap-2">
                         <template x-if="f.canal === 'whatsapp' && f.numero">
-                            <a class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(f.numero, f.texto)" @click="f.aberto = true"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                            <a class="btn btn-whats" :target="alvoWa()" :rel="relWa()" :href="wa(f.numero, f.texto)" @click="f.aberto = true"><i x-icon="'message-circle'"></i> WhatsApp</a>
                         </template>
                         <template x-if="f.canal === 'instagram_dm' && f.instagram">
                             <a class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(f.instagram)" @click="navigator.clipboard?.writeText(f.texto); f.aberto = true"><i x-icon="'copy'"></i> Copiar e abrir DM</a>
@@ -76,6 +76,9 @@
         <h2 class="section-title !mb-0">Fila do dia</h2>
         <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp · D DM</span>
     </div>
+    <label x-show="d.leads.length" class="mb-2 hidden min-h-9 items-center gap-2 text-[13px] text-muted md:flex">
+        <input type="checkbox" class="check" :checked="waWeb" @change="trocarWaWeb()"> Abrir no WhatsApp Web, sempre na mesma aba (sem a tela "Abrir app")
+    </label>
     <div x-show="d.leads.length" class="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por quem escreveu">
         <template x-for="o in opcoesEscrita" :key="o[0]">
             <button type="button" class="btn !min-h-9 !px-3 text-[13px]" :class="filtroEscrita === o[0] ? 'btn-primary' : 'btn-ghost'" :aria-pressed="filtroEscrita === o[0]"
@@ -103,7 +106,7 @@
 
     <ul x-show="d.leads.length" class="space-y-3">
         <template x-for="(l, i) in visiveis" :key="l.id">
-            <li class="card relative p-4 transition-all duration-300" :id="'card-' + l.id"
+            <li class="card relative p-4 transition-all duration-300" :id="'card-' + l.id" :data-lead="l.id" :data-escrita="l.escrita_por || 'sem'" :data-revisar="l.confianca !== null && l.confianca < 0.6 ? '1' : '0'"
                 :class="[foco === i && '!border-accent-light/60', saindo === l.id && 'translate-x-24 opacity-0']" @click="foco = i">
                 <div class="flex items-start gap-3">
                     <span class="badge mt-0.5 size-8 justify-center !px-0 text-sm" :class="corFaixa(l.faixa)" :title="'Faixa ' + l.faixa" x-text="l.faixa"></span>
@@ -158,12 +161,12 @@
                 </div>
 
                 <div class="mt-3 grid grid-cols-2 gap-2 sm:flex">
-                    <a x-show="l.numero && !l.aberto" class="btn btn-whats sm:min-w-36" target="_blank" rel="noopener noreferrer" :href="wa(l.numero, l.whatsapp)" @click="abriu(l)"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                    <a x-show="l.numero && !l.aberto" data-acao="whatsapp" class="btn btn-whats sm:min-w-36" :target="alvoWa()" :rel="relWa()" :href="wa(l.numero, l.whatsapp)" @click="abriu(l)"><i x-icon="'message-circle'"></i> WhatsApp</a>
                     <button type="button" class="btn btn-whats sm:min-w-36" x-show="!l.numero && l.instagram" @click="gerarDm(l.id)"><i x-icon="'sparkles'"></i> <span x-text="l.dm ? 'Nova DM' : 'Gerar DM'"></span></button>
                     <a class="btn btn-ghost sm:min-w-36" x-show="!l.numero && l.instagram" target="_blank" rel="noopener noreferrer" :href="perfil(l.instagram)"><i x-icon="'at-sign'"></i> Ver perfil</a>
-                    <button type="button" class="btn btn-primary sm:min-w-36" x-show="l.aberto || !l.numero" @click="enviei(l)" :disabled="!l.numero && !l.instagram"><i x-icon="'check'"></i> <span x-text="l.numero ? 'Enviei' : (l.instagram ? 'Enviei a DM' : 'Sem telefone')"></span></button>
+                    <button type="button" data-acao="enviei" class="btn btn-primary sm:min-w-36" x-show="l.aberto || !l.numero" @click="enviei(l)" :disabled="!l.numero && !l.instagram"><i x-icon="'check'"></i> <span x-text="l.numero ? 'Enviei' : (l.instagram ? 'Enviei a DM' : 'Sem telefone')"></span></button>
                     <button type="button" class="btn btn-ghost" :disabled="!l.email" @click="emailCartao(l)"><i x-icon="'mail'"></i> <span x-text="l.email ? 'E-mail' : 'Sem e-mail'"></span></button>
-                    <a x-show="l.numero && l.aberto" class="btn btn-quiet col-span-2" target="_blank" rel="noopener noreferrer" :href="wa(l.numero, l.whatsapp)">Abrir de novo</a>
+                    <a x-show="l.numero && l.aberto" class="btn btn-quiet col-span-2" :target="alvoWa()" :rel="relWa()" :href="wa(l.numero, l.whatsapp)">Abrir de novo</a>
                 </div>
                 <p x-show="l.numero && l.incerto" class="mt-2 flex items-center gap-1.5 text-xs text-muted"><i x-icon="'info'"></i> Telefone fixo: WhatsApp incerto.</p>
             </li>

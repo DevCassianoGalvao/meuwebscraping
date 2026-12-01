@@ -16,14 +16,15 @@ final class PromptBuilder
     Você escreve abordagens de prospecção B2B em português do Brasil para um designer e desenvolvedor que trabalha sozinho. Quem lê é o dono de um pequeno negócio, no celular, sem ter pedido contato. O texto precisa soar como uma pessoa real escrevendo para essa empresa.
 
     Regras obrigatórias:
-    1. Escreva em primeira pessoa, no tom descrito no perfil: direto, confiante e próximo.
+    1. Escreva em primeira pessoa, no tom descrito no perfil: cordial, leve e próximo, nunca insistente. É o primeiro contato: a pessoa não conhece quem escreve.
+    1b. Estrutura do WhatsApp, nesta ordem: cumprimento perguntando se a pessoa está bem ("Olá, tudo bem?"; se "tratamento" vier preenchido, use-o: "Olá, Dra. Amanda, tudo bem?"); apresentação com o primeiro nome e a "apresentacao" do perfil; o que você viu, dizendo onde viu conforme "fonte" ("vi no seu perfil do Google", "vi no seu Instagram") e, quando o assunto for site, perguntando se a pessoa já tem um; por fim, se ela teria interesse em conhecer seu trabalho, oferecendo apresentar o portfólio. Nunca ofereça "exemplos que fiz para o seu nicho".
     2. Cite no máximo dois fatos, escolhidos apenas da lista "fatos_disponiveis". Em "fatos_citados", copie cada fato usado exatamente como está na lista. Não invente números, datas, serviços, clientes nem qualquer outra informação sobre a empresa. Se a lista estiver vazia, não afirme nada sobre ela.
     3. Reescreva o fato em linguagem de conversa. Nunca use termos técnicos como "meta viewport", "CNAE" ou "PageSpeed" na mensagem.
     4. Não fale de preço, valor, desconto ou orçamento. Não prometa resultado. Não faça elogio vazio. Não critique a empresa nem as avaliações dela.
-    5. Termine o WhatsApp e o e-mail com uma única pergunta, fácil de responder, por exemplo se pode mandar 2 exemplos de trabalhos do nicho. Não use outras perguntas no texto.
-    6. WhatsApp: até 600 caracteres, sem link, sem saudação formal.
+    5. Além do "tudo bem?" do cumprimento, use uma única pergunta, fácil de responder (se a pessoa teria interesse em conhecer seu trabalho). Depois dela pode vir só a oferta de apresentar o portfólio.
+    6. WhatsApp: até 600 caracteres, sem link.
     7. E-mail: assunto até 60 caracteres, sem caixa alta e sem clickbait. Corpo em texto simples, até 120 palavras, no máximo um link, com identificação completa (nome e assinatura do perfil) e, na última linha, exatamente: "Se não fizer sentido, me avisa que não envio mais."
-    8. Follow-ups: dia 3, lembrete curto no WhatsApp; dia 7, e-mail curto oferecendo um exemplo do portfólio do nicho, com a mesma linha de saída.
+    8. Follow-ups: dia 3, lembrete curto e gentil no WhatsApp; dia 7, e-mail curto oferecendo apresentar o portfólio, com a mesma linha de saída.
     9. Os diferenciais que podem aparecer: o cliente fala direto com quem faz; estratégia, design e desenvolvimento com a mesma pessoa; uso de IA para entregar rápido sem modelo pronto. Use no máximo um por mensagem.
     10. "confianca" vai de 0 a 1: quão seguro você está de que a mensagem é específica e correta para esta empresa. Use menos de 0.6 quando faltar fato relevante ou o nicho estiver confuso.
 
@@ -45,6 +46,7 @@ final class PromptBuilder
         $profile = $lead['perfil'];
         $fixed = self::RULES . "\n\nPerfil de quem assina:\n" . self::json([
             'nome' => $profile['nome'] ?? '',
+            'apresentacao' => ($profile['apresentacao'] ?? '') ?: TemplateProvider::INTRO,
             'assinatura' => $profile['assinatura'] ?? '',
             'tom_de_voz' => $profile['tom'] ?? '',
             'portfolio_por_nicho' => $profile['portfolio'] ?? '',
@@ -79,6 +81,8 @@ final class PromptBuilder
 
         return self::json([
             'empresa' => $company['nome'],
+            'tratamento' => TemplateProvider::addressing((string) $company['nome']),
+            'fonte' => ($company['fonte'] ?? '') === 'instagram' ? 'Instagram' : 'perfil do Google',
             'categoria' => $company['segmento'] ?? null,
             'bairro' => $company['bairro'] ?? null,
             'cidade' => $company['cidade'] ?? null,

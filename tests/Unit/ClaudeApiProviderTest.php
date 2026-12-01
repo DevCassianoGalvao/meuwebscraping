@@ -188,7 +188,7 @@ final class ClaudeApiProviderTest extends SettingsTestCase
     {
         return [
             'número inventado' => ['Vocês atendem há 15 anos. Posso mandar exemplos?'],
-            'duas perguntas' => ['Tudo bem? Posso mandar exemplos?'],
+            'duas perguntas' => ['Posso ligar? Posso mandar exemplos?'],
             'link' => ['Veja www.exemplo.com. Posso mandar mais?'],
         ];
     }

@@ -187,6 +187,13 @@ final class TodayController extends Controller
     public function rewrite(Request $request, array $params): Response
     {
         $model = $request->input('sonnet') ? 'claude-sonnet-5-5' : null;
+        if ($request->input('modo') === 'modelo') {
+            return $this->ai(static function (StrategyWriter $writer, int $id): array {
+                $writer->rewriteTemplate($id);
+
+                return [];
+            }, (int) $params['id']);
+        }
 
         return $this->ai(function (StrategyWriter $writer, int $id) use ($request, $model): array {
             $writer->rewrite($id, (string) $request->input('modo', ''), (string) $request->input('oferta', ''), $model);

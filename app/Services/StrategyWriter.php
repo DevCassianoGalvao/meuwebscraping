@@ -52,6 +52,13 @@ final class StrategyWriter
         }
     }
 
+    /** Nova versão pelo modelo do playbook (grátis), mantendo as anteriores. */
+    public function rewriteTemplate(int $companyId): void
+    {
+        $lead = $this->lead($companyId) ?? throw new ValidationException(['lead' => 'Lead não encontrado.']);
+        $this->save($lead, $this->template->write($lead), 'template');
+    }
+
     /**
      * Primeira versão pela API.
      *

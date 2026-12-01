@@ -32,15 +32,28 @@ final class TemplateProviderTest extends TestCase
         return ['codigo' => $code, 'pontos' => 10, 'evidencia' => $evidence];
     }
 
-    public function test_dentista_sem_site_cita_nota_e_a_falta_de_site(): void
+    public function test_dentista_sem_site_no_tom_leve(): void
     {
-        $r = self::write(signals: [self::signal('sem_site', 'Perfil no Google Maps sem site cadastrado')]);
+        $r = self::write(['nome' => 'Dra. Amanda Guimarães - Odontologia'], [self::signal('sem_site', 'Perfil no Google Maps sem site cadastrado')]);
 
-        self::assertStringContainsString('nota 4,8 com 230 avaliações, mas ainda não encontrei um site', $r['whatsapp']);
-        self::assertSame(['nota 4,8 com 230 avaliações', 'Perfil no Google Maps sem site cadastrado'], $r['fatos_citados']);
+        self::assertStringStartsWith('Olá, Dra. Amanda, tudo bem? Meu nome é Cassiano, sou web designer', $r['whatsapp']);
+        self::assertStringContainsString('Vi no seu perfil do Google que você ainda não tem um site', $r['whatsapp']);
+        self::assertStringContainsString('teria interesse em conhecer meu trabalho?', $r['whatsapp']);
+        self::assertStringEndsWith('Posso te apresentar meu portfólio.', $r['whatsapp']);
+        self::assertStringNotContainsString('exemplos', $r['whatsapp']);
+        self::assertSame(['Perfil no Google Maps sem site cadastrado'], $r['fatos_citados']);
         self::assertSame(0.7, $r['confianca']);
-        self::assertSame('Site com agendamento', $r['oferta_principal']);
         self::assertSame([3, 7], array_column($r['followups'], 'dia'));
+    }
+
+    public function test_empresa_e_fonte_instagram(): void
+    {
+        $r = self::write(['nome' => 'Clínica Sorriso', 'fonte' => 'instagram'], [self::signal('site_e_rede_social', 'O link da bio leva a linktr.ee')]);
+
+        self::assertStringStartsWith('Olá, tudo bem? Meu nome é Cassiano', $r['whatsapp']);
+        self::assertStringContainsString('o link da bio do seu Instagram leva para uma rede social', $r['whatsapp']);
+        self::assertSame('Dr. Paulo', TemplateProvider::addressing('DR PAULO Silva'));
+        self::assertNull(TemplateProvider::addressing('Drogaria Central'));
     }
 
     #[DataProvider('playbooks')]
@@ -55,8 +68,7 @@ final class TemplateProviderTest extends TestCase
         self::assertLessThanOrEqual(600, mb_strlen($r['whatsapp']));
         self::assertLessThanOrEqual(60, mb_strlen($r['email_assunto']));
         self::assertLessThanOrEqual(120, count(preg_split('/\s+/u', trim($r['email_corpo']))));
-        self::assertSame(1, substr_count($r['whatsapp'], '?'), 'uma única pergunta');
-        self::assertStringEndsWith('?', $r['whatsapp']);
+        self::assertSame(1, substr_count(str_replace('tudo bem?', '', $r['whatsapp']), '?'), 'uma única pergunta além do cumprimento');
         self::assertStringContainsString('Se não fizer sentido, me avisa que não envio mais.', $r['email_corpo']);
         self::assertStringContainsString('cassianogalvao.com.br', $r['email_corpo']);
         self::assertDoesNotMatchRegularExpression('/R\$|US\$|preço|garant/iu', $r['whatsapp'] . $r['email_corpo']);

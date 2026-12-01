@@ -83,7 +83,8 @@ final class StrategyValidator
 
         $confidence = is_numeric($data['confianca'] ?? null) ? max(0.0, min(1.0, (float) $data['confianca'])) : self::REVIEW;
         $suspicious = self::unknownNumbers($all, $lead) !== []
-            || substr_count($whatsapp, '?') !== 1
+            // O "tudo bem?" do cumprimento não conta como pergunta.
+            || substr_count((string) preg_replace('/tudo bem\?/iu', '', $whatsapp), '?') !== 1
             || preg_match('#https?://|www\.#i', $whatsapp);
         if ($suspicious) {
             $confidence = min($confidence, self::REVIEW);

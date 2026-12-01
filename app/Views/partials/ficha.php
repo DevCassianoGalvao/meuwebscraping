@@ -115,6 +115,7 @@
                             </div>
 
                             <div x-show="aba === 'WhatsApp' || aba === 'E-mail'" class="mt-4 space-y-2 border-t border-line pt-4">
+                                <button type="button" class="btn btn-ghost" :disabled="reescrevendo" @click="regerar('modelo')" title="Escreve de novo pelo modelo do playbook, sem custo"><i x-icon="'repeat'"></i> Refazer pelo modelo (grátis)</button>
                                 <p x-show="!ficha.ia_disponivel" class="text-[13px] text-muted">Para reescrever com IA, cole a chave da Anthropic em <a class="text-accent-light underline" href="<?= e(url('/configuracoes')) ?>#cartao-ia">Configurações</a>.</p>
                                 <div x-show="ficha.ia_disponivel" class="flex flex-wrap items-center gap-2">
                                     <button type="button" class="btn btn-ghost" :disabled="reescrevendo" @click="regerar('angulo')"><i x-icon="'refresh-cw'" :class="reescrevendo && 'animate-spin'"></i> Outro ângulo</button>

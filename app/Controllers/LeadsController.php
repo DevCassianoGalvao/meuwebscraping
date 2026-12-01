@@ -192,6 +192,7 @@ final class LeadsController extends Controller
                 'instagram' => $r['instagram'],
                 'site' => $r['website'] !== null,
                 'tem_mensagem' => (bool) $r['tem_mensagem'],
+                'escrita_por' => $r['escrita_por'],
                 'sinais' => $r['sinais'] === null ? [] : array_slice(explode(',', $r['sinais']), 0, 4),
             ], $result['itens']),
         ];

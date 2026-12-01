@@ -329,6 +329,7 @@ final class TodayController extends Controller
 
         $rows = $daily->queue($today);
         $signals = $daily->signalsFor(array_map(static fn (array $r) => (int) $r['id'], $rows));
+        $refusals = $daily->claudeRefusals(array_map(static fn (array $r) => (int) $r['id'], $rows));
 
         $all = $campaigns->all();
         $active = array_values(array_filter($all, static fn (array $c) => $c['status'] === 'ativa'));
@@ -349,6 +350,9 @@ final class TodayController extends Controller
             'email_modo' => $this->container->get(EmailQueue::class)->mode(),
             'followups' => $this->container->get(FollowUps::class)->due($today),
             'leads' => array_map(static fn (array $r) => [
+                'escrita_por' => $r['provider'],
+                // Só interessa se o texto atual não é do Claude.
+                'recusa' => $r['provider'] === 'mcp' ? null : ($refusals[(int) $r['id']] ?? null),
                 'id' => (int) $r['id'],
                 'nome' => $r['nome'],
                 'bairro' => $r['bairro'] ?: $r['cidade'],

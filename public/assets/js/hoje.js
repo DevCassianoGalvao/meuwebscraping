@@ -9,6 +9,8 @@ document.addEventListener('alpine:init', () => {
     previa: null,
     saindo: null,
     abaFila: 'fila',
+    filtroEscrita: 'todos',
+    opcoesEscrita: [['todos', 'Todos'], ['template', 'Falta o Claude'], ['sem', 'Sem mensagem'], ['mcp', 'Escritos pelo Claude'], ['api', 'Pela API']],
 
     init() {
       // Enquanto coleta, atualiza sozinho (sem atrapalhar quem está editando).
@@ -20,7 +22,13 @@ document.addEventListener('alpine:init', () => {
     aplicar(data) { if (data && data.leads) this.d = data; },
     naFila(id) { return this.d.leads.find((l) => l.id === id) || null; },
 
-    get visiveis() { return this.d.leads.slice(0, this.limite); },
+    get filtrados() {
+      const f = this.filtroEscrita;
+      return f === 'todos' ? this.d.leads : this.d.leads.filter((l) => (l.escrita_por || 'sem') === f);
+    },
+    get visiveis() { return this.filtrados.slice(0, this.limite); },
+    contarEscrita(f) { return f === 'todos' ? this.d.leads.length : this.d.leads.filter((l) => (l.escrita_por || 'sem') === f).length; },
+    nomeEscrita(p) { return { mcp: 'Claude', api: 'API', template: 'Texto do modelo' }[p] || 'Sem mensagem'; },
     get saudacao() {
       const h = new Date().getHours();
       return (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (this.d.nome ? ', ' + this.d.nome : '');

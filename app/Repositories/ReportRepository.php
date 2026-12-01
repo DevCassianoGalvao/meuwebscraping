@@ -71,6 +71,8 @@ final class ReportRepository
             'na_fila' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'pendente')",
             'descartado' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'descartado')",
             'contatado' => 'EXISTS (SELECT 1 FROM outreach o WHERE o.company_id = c.id)',
+            'texto_modelo' => "(SELECT t.provider FROM strategies t WHERE t.company_id = c.id ORDER BY t.versao DESC LIMIT 1) = 'template'",
+            'texto_claude' => "(SELECT t.provider FROM strategies t WHERE t.company_id = c.id ORDER BY t.versao DESC LIMIT 1) IN ('mcp', 'api')",
         ];
         if (isset($situations[$f['situacao'] ?? ''])) {
             $where[] = $situations[$f['situacao']];
@@ -97,7 +99,8 @@ final class ReportRepository
                     c.telefone_normalizado, c.email, c.website, c.instagram, c.fonte, c.maps_url, c.created_at, s.total, s.faixa, COALESCE(p.etapa, 'novo') AS etapa,
                     p.proxima_acao_em, (SELECT q.status FROM daily_queue q WHERE q.company_id = c.id) AS fila,
                     (SELECT GROUP_CONCAT(g.codigo ORDER BY g.pontos DESC) FROM signals g WHERE g.company_id = c.id) AS sinais,
-                    EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = c.id) AS tem_mensagem
+                    EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = c.id) AS tem_mensagem,
+                    (SELECT t.provider FROM strategies t WHERE t.company_id = c.id ORDER BY t.versao DESC LIMIT 1) AS escrita_por
              {$from} ORDER BY {$orderBy} LIMIT {$perPage} OFFSET {$offset}"
         );
         $stmt->execute($params);

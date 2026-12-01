@@ -27,7 +27,7 @@
         <label class="label">Situação
             <select class="input" x-model="f.situacao">
                 <option value="">Todas</option><option value="fora_da_fila">Nunca entrou na fila</option><option value="na_fila">Na fila, pendente</option>
-                <option value="sem_mensagem">Sem mensagem</option><option value="contatado">Já contatado</option><option value="descartado">Descartado</option>
+                <option value="sem_mensagem">Sem mensagem</option><option value="texto_modelo">Só texto do modelo (falta o Claude)</option><option value="texto_claude">Escrita pelo Claude ou API</option><option value="contatado">Já contatado</option><option value="descartado">Descartado</option>
             </select>
         </label>
         <label class="label">Etapa
@@ -80,6 +80,7 @@
                     <div class="mt-2 flex flex-wrap gap-1.5">
                         <span class="badge" :class="l.etapa === 'novo' ? 'badge-off' : 'badge-accent'" x-text="etapa(l.etapa)"></span>
                         <span class="badge badge-warn" x-show="l.fila === 'pendente'">Na fila</span>
+                        <span class="badge" x-show="l.escrita_por" :class="l.escrita_por === 'template' ? 'badge-warn' : 'badge-ok'" x-text="{ mcp: 'Texto do Claude', api: 'Texto da API', template: 'Texto do modelo' }[l.escrita_por]"></span>
                         <span class="badge badge-off" x-show="l.fila === 'descartado'">Descartado</span>
                         <template x-for="s in l.sinais" :key="s"><span class="tag" x-text="sinal(s)"></span></template>
                     </div>

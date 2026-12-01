@@ -182,6 +182,8 @@ final class McpTest extends TestCase
         $refused = $this->call('salvar_mensagens', $message);
         self::assertTrue($refused['erro']);
         self::assertStringContainsString('não está nas evidências', $refused['texto']);
+        $reasons = $this->c->get(\App\Repositories\DailyRepository::class)->claudeRefusals([$this->lead]);
+        self::assertStringContainsString('não está nas evidências', $reasons[$this->lead], 'a recusa aparece no cartão do lead');
 
         $saved = $this->ok('salvar_mensagens', ['fatos_citados' => [$lead['fatos_disponiveis'][0]]] + $message);
         self::assertSame(0.9, $saved['confianca']);

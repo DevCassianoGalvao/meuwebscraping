@@ -257,6 +257,34 @@ final class DailyRepository
         return (int) $stmt->fetchColumn() > 0;
     }
 
+    /**
+     * Última recusa do sistema a um texto do Claude (salvar_mensagens pelo conector), por lead.
+     *
+     * @param list<int> $ids
+     * @return array<int,string> lead => motivo
+     */
+    public function claudeRefusals(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(parametros_json, '$.id')) AS UNSIGNED) AS empresa, resultado
+             FROM audit_log WHERE origem = 'mcp' AND ferramenta = 'salvar_mensagens' AND resultado LIKE 'erro:%'
+               AND created_at >= NOW() - INTERVAL 7 DAY
+               AND CAST(JSON_UNQUOTE(JSON_EXTRACT(parametros_json, '$.id')) AS UNSIGNED) IN ({$marks})
+             ORDER BY id"
+        );
+        $stmt->execute($ids);
+        $reasons = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $reasons[(int) $row['empresa']] = trim(substr((string) $row['resultado'], 5));
+        }
+
+        return $reasons;
+    }
+
     public function directMessagesOpenedToday(string $today): int
     {
         return (int) $this->value(

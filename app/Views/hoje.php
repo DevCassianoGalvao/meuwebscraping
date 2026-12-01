@@ -76,6 +76,12 @@
         <h2 class="section-title !mb-0">Fila do dia</h2>
         <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp · D DM</span>
     </div>
+    <div x-show="d.leads.length" class="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por quem escreveu">
+        <template x-for="o in opcoesEscrita" :key="o[0]">
+            <button type="button" class="btn !min-h-9 !px-3 text-[13px]" :class="filtroEscrita === o[0] ? 'btn-primary' : 'btn-ghost'" :aria-pressed="filtroEscrita === o[0]"
+                    @click="filtroEscrita = o[0]; limite = 30" x-text="o[1] + ' (' + contarEscrita(o[0]) + ')'"></button>
+        </template>
+    </div>
 
     <div x-show="d.coletando" class="mb-3 space-y-3">
         <p class="flex items-center gap-2 text-sm text-muted"><i x-icon="'loader-circle'" class="animate-spin text-accent-light"></i> Coleta e diagnóstico em andamento. A fila é montada quando terminar.</p>
@@ -121,10 +127,12 @@
 
                 <div class="mt-3 flex flex-wrap gap-1.5">
                     <span class="badge badge-warn" x-show="l.pendente"><i x-icon="'clock'"></i> Pendente</span>
+                    <span class="badge" :class="{ mcp: 'badge-ok', api: 'badge-accent', template: 'badge-warn' }[l.escrita_por] || 'badge-off'" x-text="nomeEscrita(l.escrita_por)"></span>
                     <span class="badge badge-danger" x-show="l.confianca !== null && l.confianca < 0.6"><i x-icon="'triangle-alert'"></i> Revisar com atenção</span>
                     <template x-for="s in l.sinais" :key="s"><span class="tag" x-text="sinal(s)"></span></template>
                 </div>
 
+                <p x-show="l.recusa" class="mt-2 rounded-lg border border-danger/30 bg-danger/10 p-2 text-xs break-words"><b>O Claude tentou, o sistema recusou:</b> <span x-text="l.recusa"></span></p>
                 <p class="mt-2 text-sm" x-show="l.oferta"><span class="text-muted">Oferta:</span> <span x-text="l.oferta"></span></p>
 
                 <p x-show="l.escrevendo" class="mt-2 flex items-center gap-2 text-[13px] text-muted"><i x-icon="'loader-circle'" class="animate-spin"></i> Escrevendo a mensagem…</p>
@@ -162,8 +170,8 @@
         </template>
     </ul>
 
-    <div x-show="d.leads.length > limite" class="mt-4 text-center">
-        <button type="button" class="btn btn-quiet" @click="limite = d.leads.length">Ver todos os leads de hoje (<span x-text="d.leads.length"></span>)</button>
+    <div x-show="filtrados.length > limite" class="mt-4 text-center">
+        <button type="button" class="btn btn-quiet" @click="limite = filtrados.length">Ver todos (<span x-text="filtrados.length"></span>)</button>
     </div>
 
     <?php require __DIR__ . '/partials/ficha.php'; ?>

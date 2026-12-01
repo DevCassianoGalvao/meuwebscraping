@@ -37,13 +37,13 @@ if ($existing === null && $users->count() > 0) {
 }
 
 // Checado uma vez, antes de qualquer leitura: depois do fgets o PHP perde o buffer ao testar o TTY.
-$hidden = DIRECTORY_SEPARATOR === '/' && stream_isatty(STDIN);
+$hidden = DIRECTORY_SEPARATOR === '/' && function_exists('shell_exec') && stream_isatty(STDIN);
 
 $readSecret = static function (string $prompt) use ($hidden): string {
-    echo $prompt;
     if ($hidden) {
         shell_exec('stty -echo');
     }
+    echo $prompt;
     $value = fgets(STDIN);
     if ($hidden) {
         shell_exec('stty echo');

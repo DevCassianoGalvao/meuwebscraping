@@ -39,7 +39,10 @@ final class EmailRepository
 
     public function hasFirstContact(int $companyId): bool
     {
-        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM outreach WHERE company_id = ? AND canal = 'email' AND followup_dia IS NULL");
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM outreach WHERE company_id = ? AND canal = 'email' AND followup_dia IS NULL
+             AND status IN ('fila', 'enviado', 'respondeu', 'bounce')"
+        );
         $stmt->execute([$companyId]);
 
         return (int) $stmt->fetchColumn() > 0;
@@ -54,6 +57,78 @@ final class EmailRepository
         if ($strategyId !== null) {
             $this->pdo->prepare("UPDATE strategies SET status = 'aprovada' WHERE id = ?")->execute([$strategyId]);
         }
+    }
+
+    /** @return array<string,mixed>|null o primeiro e-mail (não follow-up) mais recente */
+    public function firstContact(int $companyId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT status, enviado_em, erro FROM outreach WHERE company_id = ? AND canal = 'email' AND followup_dia IS NULL
+             AND status <> 'cancelado' ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute([$companyId]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /** Uma nova aprovação substitui a tentativa que deu erro. */
+    public function clearFailed(int $companyId, ?int $followUpDay): void
+    {
+        $this->pdo->prepare(
+            "DELETE FROM outreach WHERE company_id = ? AND canal = 'email' AND status = 'erro' AND followup_dia <=> ?"
+        )->execute([$companyId, $followUpDay]);
+    }
+
+    /** Enviados pela fila (os do Gmail não têm agendamento). */
+    public function sentBySmtpOn(string $date): int
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM outreach WHERE canal = 'email' AND status IN ('enviado', 'respondeu') AND agendado_para IS NOT NULL
+             AND enviado_em >= ? AND enviado_em < ? + INTERVAL 1 DAY"
+        );
+        $stmt->execute([$date, $date]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** @return array<string,mixed>|null */
+    public function nextQueued(): ?array
+    {
+        $row = $this->pdo->query(
+            "SELECT * FROM outreach WHERE canal = 'email' AND status = 'fila' AND agendado_para <= NOW() ORDER BY agendado_para, id LIMIT 1"
+        )->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function markSent(int $outreachId): void
+    {
+        $this->pdo->prepare("UPDATE outreach SET status = 'enviado', enviado_em = NOW(), erro = NULL WHERE id = ?")->execute([$outreachId]);
+    }
+
+    public function fail(int $outreachId, string $status, string $error): void
+    {
+        $this->pdo->prepare('UPDATE outreach SET status = ?, erro = ? WHERE id = ?')->execute([$status, mb_substr($error, 0, 500), $outreachId]);
+    }
+
+    /** @return list<array<string,mixed>> fila e últimos envios, para a tela de e-mails */
+    public function recent(int $limit = 100): array
+    {
+        return $this->pdo->query(
+            "SELECT o.id, o.company_id, c.nome, o.destino, o.assunto, o.status, o.followup_dia, o.agendado_para, o.enviado_em, o.erro
+             FROM outreach o JOIN companies c ON c.id = o.company_id
+             WHERE o.canal = 'email' AND (o.status = 'fila' OR o.updated_at >= NOW() - INTERVAL 14 DAY)
+             ORDER BY (o.status = 'fila') DESC, o.id DESC LIMIT " . max(1, $limit)
+        )->fetchAll();
+    }
+
+    public function queued(int $companyId, ?int $followUpDay): bool
+    {
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM outreach WHERE company_id = ? AND canal = 'email' AND status = 'fila' AND followup_dia <=> ?");
+        $stmt->execute([$companyId, $followUpDay]);
+
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     public function cancel(int $companyId): bool

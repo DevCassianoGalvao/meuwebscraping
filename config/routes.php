@@ -6,7 +6,8 @@ use App\Controllers\AuthController;
 use App\Controllers\CampaignController;
 use App\Controllers\OAuthController;
 use App\Controllers\OnboardingController;
-use App\Controllers\PageController;
+use App\Controllers\LeadsController;
+use App\Controllers\PipelineController;
 use App\Controllers\SettingsController;
 use App\Controllers\TodayController;
 use App\Core\Router;
@@ -39,7 +40,18 @@ return static function (Router $r): void {
 
     $r->get('/', [TodayController::class, 'index'], $auth);
     $r->get('/hoje/estado', [TodayController::class, 'refresh'], $auth);
+    // Leads: as rotas fixas vêm antes de /leads/{id}.
+    $r->get('/leads', [LeadsController::class, 'index'], $auth);
+    $r->get('/leads/lista', [LeadsController::class, 'search'], $auth);
+    $r->get('/leads/exportar', [LeadsController::class, 'export'], $auth);
+    $r->post('/leads/lote', [LeadsController::class, 'batch'], $auth);
     $r->get('/leads/{id}', [TodayController::class, 'lead'], $auth);
+    $r->post('/leads/{id}/email/gmail', [TodayController::class, 'emailGmail'], $auth);
+    $r->post('/leads/{id}/email/enviei', [TodayController::class, 'emailSent'], $auth);
+    $r->post('/leads/{id}/email/aprovar', [TodayController::class, 'emailApprove'], $auth);
+    $r->post('/leads/{id}/email/cancelar', [TodayController::class, 'emailCancel'], $auth);
+    $r->post('/leads/{id}/followup', [TodayController::class, 'followUp'], $auth);
+    $r->post('/leads/{id}/followup/pular', [TodayController::class, 'skipFollowUp'], $auth);
     $r->post('/leads/{id}/mensagens', [TodayController::class, 'messages'], $auth);
     $r->post('/leads/{id}/whatsapp', [TodayController::class, 'openWhatsApp'], $auth);
     $r->post('/leads/{id}/enviei', [TodayController::class, 'sent'], $auth);
@@ -52,7 +64,6 @@ return static function (Router $r): void {
     $r->post('/leads/{id}/regerar', [TodayController::class, 'rewrite'], $auth);
     $r->post('/leads/{id}/versao', [TodayController::class, 'restoreVersion'], $auth);
     $r->post('/leads/{id}/exemplo', [TodayController::class, 'saveExample'], $auth);
-    $r->get('/leads', [PageController::class, 'leads'], $auth);
     $r->get('/campanhas', [CampaignController::class, 'index'], $auth);
     $r->get('/campanhas/estado', [CampaignController::class, 'refresh'], $auth);
     $r->post('/campanhas', [CampaignController::class, 'save'], $auth);
@@ -62,7 +73,10 @@ return static function (Router $r): void {
     $r->post('/campanhas/rodada/fechar', [CampaignController::class, 'closeRun'], $auth);
     $r->post('/campanhas/{id}/duplicar', [CampaignController::class, 'duplicate'], $auth);
     $r->post('/campanhas/{id}/recomecar', [CampaignController::class, 'reset'], $auth);
-    $r->get('/pipeline', [PageController::class, 'pipeline'], $auth);
+    $r->get('/pipeline', [PipelineController::class, 'index'], $auth);
+    $r->get('/pipeline/estado', [PipelineController::class, 'refresh'], $auth);
+    $r->post('/pipeline/mover', [PipelineController::class, 'move'], $auth);
+    $r->post('/pipeline/emails/aprovar', [PipelineController::class, 'approveEmails'], $auth);
     $r->get('/configuracoes', [SettingsController::class, 'index'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}', [SettingsController::class, 'save'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}/testar', [SettingsController::class, 'test'], $auth);

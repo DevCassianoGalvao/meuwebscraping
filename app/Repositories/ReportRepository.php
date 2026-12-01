@@ -52,6 +52,29 @@ final class ReportRepository
         } elseif (($f['canal'] ?? '') === 'email') {
             $where[] = 'c.email IS NOT NULL';
         }
+        if (in_array($f['fonte'] ?? '', ['google_maps', 'instagram'], true)) {
+            $where[] = 'c.fonte = :fonte';
+            $params['fonte'] = $f['fonte'];
+        }
+        if ((int) ($f['campanha'] ?? 0) > 0) {
+            $where[] = 'EXISTS (SELECT 1 FROM raw_payloads r JOIN apify_runs a ON a.id = r.apify_run_id JOIN searches b ON b.id = a.search_id
+                         WHERE r.company_id = c.id AND b.campaign_id = :campanha)';
+            $params['campanha'] = (int) $f['campanha'];
+        }
+        if ((int) ($f['nota_min'] ?? 0) > 0) {
+            $where[] = 's.total >= :nota_min';
+            $params['nota_min'] = (int) $f['nota_min'];
+        }
+        $situations = [
+            'sem_mensagem' => 'NOT EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = c.id)',
+            'fora_da_fila' => 'NOT EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id)',
+            'na_fila' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'pendente')",
+            'descartado' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'descartado')",
+            'contatado' => 'EXISTS (SELECT 1 FROM outreach o WHERE o.company_id = c.id)',
+        ];
+        if (isset($situations[$f['situacao'] ?? ''])) {
+            $where[] = $situations[$f['situacao']];
+        }
         if ((int) ($f['dias'] ?? 0) > 0) {
             $where[] = 'c.created_at >= NOW() - INTERVAL ' . (int) $f['dias'] . ' DAY';
         }
@@ -71,7 +94,8 @@ final class ReportRepository
 
         $stmt = $this->pdo->prepare(
             "SELECT c.id, c.nome, c.segmento, c.bairro, c.cidade, c.uf, c.nota, c.avaliacoes, c.telefone, c.telefone_celular,
-                    c.telefone_normalizado, c.email, c.website, c.instagram, c.created_at, s.total, s.faixa, COALESCE(p.etapa, 'novo') AS etapa,
+                    c.telefone_normalizado, c.email, c.website, c.instagram, c.fonte, c.maps_url, c.created_at, s.total, s.faixa, COALESCE(p.etapa, 'novo') AS etapa,
+                    p.proxima_acao_em, (SELECT q.status FROM daily_queue q WHERE q.company_id = c.id) AS fila,
                     (SELECT GROUP_CONCAT(g.codigo ORDER BY g.pontos DESC) FROM signals g WHERE g.company_id = c.id) AS sinais,
                     EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = c.id) AS tem_mensagem
              {$from} ORDER BY {$orderBy} LIMIT {$perPage} OFFSET {$offset}"
@@ -81,11 +105,56 @@ final class ReportRepository
         return ['total' => (int) $count->fetchColumn(), 'itens' => $stmt->fetchAll()];
     }
 
+    /** @return list<string> cidades com leads, para o filtro */
+    public function cities(): array
+    {
+        return $this->pdo->query(
+            "SELECT DISTINCT cidade FROM companies WHERE cidade IS NOT NULL AND cidade <> '' AND anonimizado_em IS NULL ORDER BY cidade LIMIT 200"
+        )->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * Quadro do funil: leads por etapa (sem "novo", que é a base toda).
+     *
+     * @return array<string, list<array<string,mixed>>>
+     */
+    public function board(int $perStage = 100): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT c.id, c.nome, c.bairro, c.cidade, c.telefone_celular, c.telefone_normalizado, c.email, c.instagram, s.faixa, s.total,
+                    p.etapa, p.proxima_acao_em, p.notas, p.updated_at,
+                    (SELECT o.canal FROM outreach o WHERE o.company_id = c.id AND o.status IN ('enviado', 'respondeu') ORDER BY o.id DESC LIMIT 1) AS ultimo_canal,
+                    (SELECT COUNT(*) FROM outreach o WHERE o.company_id = c.id AND o.status IN ('enviado', 'respondeu')) AS toques
+             FROM pipeline p JOIN companies c ON c.id = p.company_id LEFT JOIN scores s ON s.company_id = c.id
+             WHERE p.etapa = :etapa AND c.anonimizado_em IS NULL
+             ORDER BY (p.proxima_acao_em IS NULL), p.proxima_acao_em, p.updated_at DESC LIMIT :limite"
+        );
+        $board = [];
+        foreach (['abordado', 'respondeu', 'reuniao', 'proposta', 'ganho', 'perdido'] as $stage) {
+            $stmt->bindValue('etapa', $stage);
+            $stmt->bindValue('limite', $perStage, PDO::PARAM_INT);
+            $stmt->execute();
+            $board[$stage] = $stmt->fetchAll();
+        }
+
+        return $board;
+    }
+
+    /** @return array<string,int> quantos leads em cada etapa */
+    public function stageCounts(): array
+    {
+        $rows = $this->pdo->query(
+            'SELECT p.etapa, COUNT(*) AS total FROM pipeline p JOIN companies c ON c.id = p.company_id WHERE c.anonimizado_em IS NULL GROUP BY p.etapa'
+        )->fetchAll();
+
+        return array_map('intval', array_column($rows, 'total', 'etapa'));
+    }
+
     /** @return list<array<string,mixed>> quem precisa de retorno até hoje */
     public function followUps(string $today): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT c.id, c.nome, c.telefone_celular, c.telefone_normalizado, c.email, p.etapa, p.proxima_acao_em, p.notas,
+            "SELECT c.id, c.nome, c.telefone_celular, c.telefone_normalizado, c.email, c.instagram, p.etapa, p.proxima_acao_em, p.notas,
                     (SELECT o.canal FROM outreach o WHERE o.company_id = c.id AND o.status = 'enviado' ORDER BY o.id DESC LIMIT 1) AS ultimo_canal,
                     (SELECT MIN(DATE(o.enviado_em)) FROM outreach o WHERE o.company_id = c.id AND o.status = 'enviado') AS primeiro_contato,
                     (SELECT COUNT(*) FROM outreach o WHERE o.company_id = c.id AND o.status = 'enviado') AS toques

@@ -34,6 +34,44 @@
         </template>
     </section>
 
+    <section x-show="d.followups.length" class="mt-8">
+        <h2 class="section-title">Follow-ups e retornos de hoje <span class="text-txt tabular-nums normal-case" x-text="'(' + d.followups.length + ')'"></span></h2>
+        <ul class="space-y-2">
+            <template x-for="f in d.followups" :key="f.id + '-' + f.dia">
+                <li class="card p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <button type="button" class="text-left font-semibold break-words hover:text-accent-light" @click="abrir(f.id)" x-text="f.nome"></button>
+                        <span class="badge" :class="f.tipo === 'followup' ? 'badge-accent' : 'badge-warn'"
+                              x-text="f.tipo === 'followup' ? 'Dia ' + f.dia + ' · ' + ({ whatsapp: 'WhatsApp', email: 'E-mail', instagram_dm: 'DM' }[f.canal] || f.canal) : 'Retorno · ' + etapa(f.etapa)"></span>
+                    </div>
+                    <p x-show="f.notas" class="mt-1 line-clamp-2 text-[13px] text-muted whitespace-pre-line" x-text="f.notas"></p>
+                    <details x-show="f.texto" class="mt-2">
+                        <summary class="flex min-h-11 items-center gap-1 text-[13px] text-muted sm:min-h-9"><i x-icon="'chevron-right'"></i> Ver texto sugerido</summary>
+                        <p class="rounded-lg border border-line p-3 text-sm whitespace-pre-line" x-text="f.texto"></p>
+                    </details>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <template x-if="f.canal === 'whatsapp' && f.numero">
+                            <a class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(f.numero, f.texto)" @click="f.aberto = true"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                        </template>
+                        <template x-if="f.canal === 'instagram_dm' && f.instagram">
+                            <a class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(f.instagram)" @click="navigator.clipboard?.writeText(f.texto); f.aberto = true"><i x-icon="'copy'"></i> Copiar e abrir DM</a>
+                        </template>
+                        <template x-if="f.canal === 'email' && d.email_modo === 'gmail'">
+                            <button type="button" class="btn btn-ghost" @click="followupGmail(f)"><i x-icon="'mail'"></i> Abrir no Gmail</button>
+                        </template>
+                        <template x-if="f.canal === 'email' && d.email_modo === 'smtp' && !f.na_fila_email">
+                            <button type="button" class="btn btn-primary" @click="followupAprovar(f)"><i x-icon="'send'"></i> Aprovar envio</button>
+                        </template>
+                        <span x-show="f.na_fila_email" class="badge badge-ok self-center">Na fila de envio</span>
+                        <button type="button" class="btn btn-primary" x-show="f.tipo === 'followup' && (f.aberto || !(f.canal === 'email' && d.email_modo === 'smtp')) && !f.na_fila_email" @click="followupEnviado(f)"><i x-icon="'check'"></i> Enviei</button>
+                        <button type="button" class="btn btn-quiet" x-show="f.tipo === 'followup'" @click="followupPular(f)">Pular</button>
+                        <button type="button" class="btn btn-quiet" x-show="f.tipo === 'retorno'" @click="abrir(f.id)">Abrir ficha</button>
+                    </div>
+                </li>
+            </template>
+        </ul>
+    </section>
+
     <div class="mt-8 mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="section-title !mb-0">Fila do dia</h2>
         <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp · D DM</span>
@@ -116,7 +154,7 @@
                     <button type="button" class="btn btn-whats sm:min-w-36" x-show="!l.numero && l.instagram" @click="gerarDm(l.id)"><i x-icon="'sparkles'"></i> <span x-text="l.dm ? 'Nova DM' : 'Gerar DM'"></span></button>
                     <a class="btn btn-ghost sm:min-w-36" x-show="!l.numero && l.instagram" target="_blank" rel="noopener noreferrer" :href="perfil(l.instagram)"><i x-icon="'at-sign'"></i> Ver perfil</a>
                     <button type="button" class="btn btn-primary sm:min-w-36" x-show="l.aberto || !l.numero" @click="enviei(l)" :disabled="!l.numero && !l.instagram"><i x-icon="'check'"></i> <span x-text="l.numero ? 'Enviei' : (l.instagram ? 'Enviei a DM' : 'Sem telefone')"></span></button>
-                    <button type="button" class="btn btn-ghost" disabled title="O envio de e-mail entra na próxima etapa"><i x-icon="'mail'"></i> <span x-text="l.email ? 'E-mail em breve' : 'Sem e-mail'"></span></button>
+                    <button type="button" class="btn btn-ghost" :disabled="!l.email" @click="emailCartao(l)"><i x-icon="'mail'"></i> <span x-text="l.email ? 'E-mail' : 'Sem e-mail'"></span></button>
                     <a x-show="l.numero && l.aberto" class="btn btn-quiet col-span-2" target="_blank" rel="noopener noreferrer" :href="wa(l.numero, l.whatsapp)">Abrir de novo</a>
                 </div>
                 <p x-show="l.numero && l.incerto" class="mt-2 flex items-center gap-1.5 text-xs text-muted"><i x-icon="'info'"></i> Telefone fixo: WhatsApp incerto.</p>

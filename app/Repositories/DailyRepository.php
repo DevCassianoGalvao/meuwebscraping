@@ -57,7 +57,7 @@ final class DailyRepository
         );
     }
 
-    public function enqueue(int $companyId, int $campaignId, string $date): void
+    public function enqueue(int $companyId, ?int $campaignId, string $date): void
     {
         $this->execute(
             'INSERT IGNORE INTO daily_queue (company_id, campaign_id, fila_data) VALUES (:e, :c, :d)',
@@ -273,6 +273,27 @@ final class DailyRepository
             "INSERT INTO outreach (company_id, strategy_id, canal, status, destino, corpo, enviado_em)
              VALUES (:e, :s, :canal, 'enviado', :destino, :corpo, NOW())",
             ['e' => $companyId, 's' => $strategyId, 'canal' => $channel, 'destino' => $destination, 'corpo' => $text],
+        );
+    }
+
+    /** @return string|null data (Y-m-d) do primeiro contato feito */
+    public function firstContact(int $companyId): ?string
+    {
+        $value = $this->value(
+            "SELECT DATE(MIN(enviado_em)) FROM outreach WHERE company_id = :e AND status IN ('enviado', 'respondeu')",
+            ['e' => $companyId],
+        );
+
+        return $value ? (string) $value : null;
+    }
+
+    /** @param array<string,mixed> $data campos de outreach */
+    public function recordContact(array $data): void
+    {
+        $this->execute(
+            "INSERT INTO outreach (company_id, strategy_id, canal, status, destino, assunto, corpo, followup_dia, enviado_em)
+             VALUES (:company_id, :strategy_id, :canal, 'enviado', :destino, :assunto, :corpo, :followup_dia, NOW())",
+            $data + ['strategy_id' => null, 'assunto' => null, 'followup_dia' => null],
         );
     }
 

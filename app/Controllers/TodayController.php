@@ -12,6 +12,8 @@ use App\Repositories\CampaignRepository;
 use App\Repositories\CompanyRepository;
 use App\Repositories\DailyRepository;
 use App\Services\Apify\SpendLedger;
+use App\Services\EmailQueue;
+use App\Services\FollowUps;
 use App\Services\LeadActions;
 use App\Services\Settings;
 use App\Services\SettingsCards;
@@ -34,7 +36,7 @@ final class TodayController extends Controller
         return $this->view('hoje', [
             'titulo' => 'Hoje',
             'ativo' => 'hoje',
-            'scripts' => ['hoje.js'],
+            'scripts' => ['ficha.js', 'hoje.js'],
             'aviso' => $this->container->get(SettingsCards::class)->metaExpiryWarning(),
             'estado' => $this->state(),
         ]);
@@ -77,6 +79,8 @@ final class TodayController extends Controller
             'site' => self::safeUrl($company['website']),
             'instagram' => $company['instagram'],
             'suprimido' => $daily->isSuppressed($id),
+            'email_envio' => $this->container->get(EmailQueue::class)->status($id),
+            'email_aberto' => false,
             'sinais' => $daily->signalsFor([$id])[$id] ?? [],
             'score' => $score === null ? null : [
                 'total' => (int) $score['total'], 'faixa' => $score['faixa'], 'playbook' => $score['playbook'],
@@ -138,6 +142,60 @@ final class TodayController extends Controller
     public function sent(Request $request, array $params): Response
     {
         return $this->act($params, static fn (LeadActions $a, int $id) => $a->markSent($id));
+    }
+
+    /** @param array<string,string> $params */
+    public function emailGmail(Request $request, array $params): Response
+    {
+        try {
+            $day = (int) $request->input('followup', 0) ?: null;
+            $url = $this->container->get(EmailQueue::class)->gmailUrl((int) $params['id'], $day);
+        } catch (ValidationException $e) {
+            return Response::json(['erro' => $e->getMessage(), 'campos' => $e->errors], 422);
+        }
+
+        return Response::json(['url' => $url]);
+    }
+
+    /** @param array<string,string> $params */
+    public function emailSent(Request $request, array $params): Response
+    {
+        $day = (int) $request->input('followup', 0) ?: null;
+
+        return $this->act($params, fn (LeadActions $a, int $id) => $this->container->get(EmailQueue::class)->markSent($id, $day));
+    }
+
+    /** @param array<string,string> $params */
+    public function emailApprove(Request $request, array $params): Response
+    {
+        $day = (int) $request->input('followup', 0) ?: null;
+
+        return $this->act($params, function (LeadActions $a, int $id) use ($day): void {
+            $result = $this->container->get(EmailQueue::class)->approve([$id], 'painel', $day);
+            if ($result['recusados'] !== []) {
+                throw new ValidationException(['lead' => (string) array_values($result['recusados'])[0]]);
+            }
+        });
+    }
+
+    /** @param array<string,string> $params */
+    public function emailCancel(Request $request, array $params): Response
+    {
+        return $this->act($params, fn (LeadActions $a, int $id) => $this->container->get(EmailQueue::class)->cancel($id));
+    }
+
+    /** @param array<string,string> $params */
+    public function followUp(Request $request, array $params): Response
+    {
+        return $this->act($params, fn (LeadActions $a, int $id) => $this->container->get(FollowUps::class)->markDone(
+            $id, (int) $request->input('dia', 0), (string) $request->input('canal', 'whatsapp'),
+        ));
+    }
+
+    /** @param array<string,string> $params */
+    public function skipFollowUp(Request $request, array $params): Response
+    {
+        return $this->act($params, static fn (LeadActions $a, int $id) => $a->skipFollowUp($id, (int) $request->input('dia', 0)));
     }
 
     /** @param array<string,string> $params */
@@ -285,6 +343,8 @@ final class TodayController extends Controller
                 'gasto_ia' => $this->container->get(UsageLedger::class)->spentThisMonthUsd(),
                 'dms_hoje' => $daily->directMessagesOpenedToday($today),
             ],
+            'email_modo' => $this->container->get(EmailQueue::class)->mode(),
+            'followups' => $this->container->get(FollowUps::class)->due($today),
             'leads' => array_map(static fn (array $r) => [
                 'id' => (int) $r['id'],
                 'nome' => $r['nome'],

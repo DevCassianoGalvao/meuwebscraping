@@ -21,6 +21,13 @@ if ($lock === null) {
     exit(0);
 }
 
+// E-mails aprovados (modo SMTP): no máximo um por execução, dentro da janela.
+$sent = $container->get(App\Services\EmailDispatcher::class)->tick(new DateTimeImmutable());
+if ($sent !== null) {
+    echo date('H:i') . "  {$sent}
+";
+}
+
 $email = $container->get(UserRepository::class)->firstEmail();
 if ($email !== null) {
     foreach ($container->get(DailyRoutine::class)->run(new DateTimeImmutable(), $email) as $line) {

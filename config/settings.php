@@ -58,9 +58,14 @@ return [
     ],
     'email' => [
         'nome' => 'E-mail', 'icone' => 'mail', 'botao' => 'Enviar teste',
-        'descricao' => 'SMTP do seu domínio',
-        'obrigatorios' => ['host', 'usuario', 'senha', 'remetente'],
+        'descricao' => 'Gmail (padrão) ou SMTP do seu domínio',
+        'obrigatorios' => [],
         'campos' => [
+            'modo' => ['rotulo' => 'Como enviar e-mail para leads', 'tipo' => 'lista', 'padrao' => 'gmail', 'largo' => true,
+                'opcoes' => ['gmail' => 'Gmail: abre o rascunho pronto e eu envio', 'smtp' => 'SMTP: eu aprovo e o sistema envia na janela'],
+                'ajuda' => 'O SMTP abaixo também envia o seu aviso diário "leads prontos".'],
+            'gmail_conta' => ['rotulo' => 'Conta do Gmail (se usar mais de uma)', 'tipo' => 'email',
+                'ajuda' => 'Abre o rascunho nesta conta. Vazio: a conta principal do navegador.'],
             'host' => ['rotulo' => 'Servidor SMTP', 'tipo' => 'host'],
             'porta' => ['rotulo' => 'Porta', 'tipo' => 'number', 'padrao' => '587', 'min' => 1, 'max' => 65535, 'inteiro' => true,
                 'ajuda' => '465 usa SSL; as demais, STARTTLS.'],

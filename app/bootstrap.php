@@ -47,7 +47,9 @@ use App\Services\Connection\SmtpConnectionTest;
 use App\Services\Crypto;
 use App\Services\DailyRoutine;
 use App\Services\Diagnosis;
+use App\Services\EmailDispatcher;
 use App\Services\EmailQueue;
+use App\Services\FollowUps;
 use App\Services\ForcedRun;
 use App\Services\Jobs\ApifyImportJob;
 use App\Services\Jobs\ApifyPollJob;
@@ -299,6 +301,15 @@ $c->set(EmailRepository::class, static fn (Container $c) => new EmailRepository(
 $c->set(ReportRepository::class, static fn (Container $c) => new ReportRepository($c->get(PDO::class)));
 $c->set(EmailQueue::class, static fn (Container $c) => new EmailQueue(
     $c->get(EmailRepository::class), $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(AuditLogRepository::class),
+    $c->get(SettingsCards::class), $c->get(LeadActions::class),
+));
+$c->set(EmailDispatcher::class, static fn (Container $c) => new EmailDispatcher(
+    $c->get(EmailRepository::class), $c->get(DailyRepository::class), $c->get(SettingsCards::class), $c->get(Settings::class),
+    $c->get(MailTransport::class), $c->get(LeadActions::class), $c->get(Suppression::class), $c->get(AuditLogRepository::class),
+));
+$c->set(FollowUps::class, static fn (Container $c) => new FollowUps(
+    $c->get(ReportRepository::class), $c->get(DailyRepository::class), $c->get(CompanyRepository::class),
+    $c->get(LeadActions::class), $c->get(EmailQueue::class),
 ));
 $c->set(McpRepository::class, static fn (Container $c) => new McpRepository($c->get(PDO::class)));
 $c->set(OAuth::class, static fn (Container $c) => new OAuth($c->get(McpRepository::class), $c->get(AuditLogRepository::class)));

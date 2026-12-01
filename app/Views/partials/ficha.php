@@ -1,4 +1,4 @@
-<?php /* Ficha do lead: painel lateral sobre a fila. "ficha" é o lead aberto. */ ?>
+<?php /* Ficha do lead: painel lateral (Hoje, Leads e Pipeline). "ficha" é o lead aberto; a lógica está em ficha.js. */ ?>
 <div x-show="aberta" x-transition.opacity class="overlay" @click="fechar()"></div>
 <aside x-show="aberta" class="drawer" role="dialog" aria-modal="true" aria-label="Ficha do lead"
        x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
@@ -62,7 +62,10 @@
                     </section>
                 </template>
 
-                <p x-show="!ficha.estrategia" class="text-sm text-muted">Este lead ainda não tem mensagem.</p>
+                <div x-show="!ficha.estrategia" class="flex flex-wrap items-center gap-2 text-sm text-muted">
+                    <span>Este lead ainda não tem mensagem.</span>
+                    <button type="button" class="btn btn-ghost" :disabled="reescrevendo" @click="regerar('modelo')"><i x-icon="'repeat'"></i> Escrever pelo modelo (grátis)</button>
+                </div>
                 <template x-if="ficha.estrategia">
                     <div class="space-y-7">
                         <section>
@@ -78,7 +81,7 @@
                             </div>
                         </section>
 
-                        <section>
+                        <section id="ficha-mensagens">
                             <h3 class="section-title">Mensagens</h3>
                             <div class="flex overflow-x-auto border-b border-line" role="tablist">
                                 <template x-for="a in ['WhatsApp', 'E-mail', 'DM', 'Follow-ups']" :key="a">
@@ -92,7 +95,26 @@
                             <div x-show="aba === 'E-mail'" class="space-y-3 pt-3">
                                 <label class="label">Assunto<input class="input" x-model="ficha.estrategia.email_assunto"><span class="text-right text-xs tabular-nums" :class="ficha.estrategia.email_assunto.length > 60 && 'text-danger'" x-text="ficha.estrategia.email_assunto.length + ' / 60'"></span></label>
                                 <label class="label">Corpo<textarea class="input min-h-52" x-model="ficha.estrategia.email_corpo"></textarea><span class="text-right text-xs tabular-nums" :class="palavras(ficha.estrategia.email_corpo) > 120 && 'text-danger'" x-text="palavras(ficha.estrategia.email_corpo) + ' / 120 palavras'"></span></label>
-                                <p class="text-[13px] text-muted">O envio de e-mail entra na próxima etapa.</p>
+                                <div class="rounded-lg border border-line p-3 text-sm">
+                                    <p x-show="ficha.email_envio.situacao === 'sem_email'" class="text-muted">Este lead não tem e-mail.</p>
+                                    <p x-show="ficha.email_envio.situacao === 'suprimido'" class="text-danger">Na lista de supressão: nenhum e-mail sai para ele.</p>
+                                    <p x-show="ficha.email_envio.situacao === 'enviado'" class="text-ok" x-text="'E-mail enviado em ' + dataHora(ficha.email_envio.quando || '') + '.'"></p>
+                                    <div x-show="ficha.email_envio.situacao === 'fila'" class="flex flex-wrap items-center justify-between gap-2">
+                                        <span x-text="'Aprovado, na fila de envio para ' + ficha.email + '.'"></span>
+                                        <button type="button" class="btn btn-quiet" @click="emailCancelar()">Tirar da fila</button>
+                                    </div>
+                                    <p x-show="ficha.email_envio.situacao === 'erro'" class="text-danger" x-text="'Não saiu: ' + ficha.email_envio.erro"></p>
+                                    <div x-show="['pronto', 'erro'].includes(ficha.email_envio.situacao)" class="flex flex-wrap items-center gap-2">
+                                        <template x-if="ficha.email_envio.modo === 'gmail'">
+                                            <div class="flex flex-wrap gap-2">
+                                                <button type="button" class="btn btn-ghost" @click="emailGmail()"><i x-icon="'mail'"></i> Abrir no Gmail</button>
+                                                <button type="button" class="btn btn-primary" x-show="ficha.email_aberto" @click="emailEnviado()"><i x-icon="'check'"></i> Enviei o e-mail</button>
+                                            </div>
+                                        </template>
+                                        <button type="button" class="btn btn-primary" x-show="ficha.email_envio.modo === 'smtp'" @click="emailAprovar()"><i x-icon="'send'"></i> Aprovar envio</button>
+                                        <span class="text-xs text-muted" x-text="ficha.email_envio.modo === 'gmail' ? 'Abre um rascunho no seu Gmail com o texto acima. Você envia de lá.' : 'Sai pelo SMTP na janela de envio, com o limite diário.'"></span>
+                                    </div>
+                                </div>
                             </div>
                             <ol x-show="aba === 'Follow-ups'" class="space-y-2 pt-3">
                                 <template x-for="f in ficha.estrategia.followups" :key="f.dia">
@@ -103,7 +125,7 @@
                                 <p x-show="!ficha.estrategia.dm && gerando !== ficha.id" class="mb-3 text-sm text-muted">A DM nunca é gerada sozinha. Peça quando quiser.</p>
                                 <div x-show="gerando === ficha.id" class="mb-3 space-y-2"><div class="skeleton h-3 w-full"></div><div class="skeleton h-3 w-2/3"></div></div>
                                 <textarea x-show="ficha.estrategia.dm" class="input min-h-28" x-model="ficha.estrategia.dm" aria-label="DM do Instagram"></textarea>
-                                <p x-show="ficha.estrategia.dm" class="mt-1 text-right text-xs text-muted tabular-nums" x-text="ficha.estrategia.dm.length + ' / 400 · DMs hoje: ' + d.indicadores.dms_hoje + ' de 10'"></p>
+                                <p x-show="ficha.estrategia.dm" class="mt-1 text-right text-xs text-muted tabular-nums" x-text="ficha.estrategia.dm.length + ' / 400 · DMs hoje: ' + dmsHoje() + ' de 10'"></p>
                                 <div class="mt-2 flex flex-wrap gap-2">
                                     <button type="button" class="btn btn-ghost" :disabled="gerando !== null" @click="gerarDm(ficha.id)"><i x-icon="'sparkles'"></i><span x-text="ficha.estrategia.dm ? 'Gerar outra' : 'Gerar DM'"></span></button>
                                     <a x-show="ficha.estrategia.dm" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(ficha.instagram)" @click="abrirDm(ficha.id, ficha.estrategia.dm)"><i x-icon="'copy'"></i> Abrir DM</a>
@@ -162,6 +184,11 @@
                 </section>
             </div>
 
+            <footer class="grid grid-cols-2 gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" x-show="!naFila(ficha.id) && !ficha.suprimido && (ficha.whatsapp_numero || ficha.instagram)">
+                <a x-show="ficha.whatsapp_numero" class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriuFicha()"><i x-icon="'message-circle'"></i> WhatsApp</a>
+                <a x-show="!ficha.whatsapp_numero && ficha.instagram" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" :href="perfil(ficha.instagram)"><i x-icon="'at-sign'"></i> Ver perfil</a>
+                <button type="button" class="btn btn-primary" @click="envieiFicha()"><i x-icon="'check'"></i> <span x-text="ficha.whatsapp_numero ? 'Enviei' : 'Enviei a DM'"></span></button>
+            </footer>
             <footer class="grid grid-cols-2 gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" x-show="naFila(ficha.id)">
                 <a x-show="ficha.whatsapp_numero && !naFila(ficha.id)?.aberto" class="btn btn-whats" target="_blank" rel="noopener noreferrer" :href="wa(ficha.whatsapp_numero, ficha.estrategia?.whatsapp)" @click="abriu(naFila(ficha.id))"><i x-icon="'message-circle'"></i> WhatsApp</a>
                 <button type="button" class="btn btn-primary" x-show="naFila(ficha.id)?.aberto" @click="enviei(naFila(ficha.id))"><i x-icon="'check'"></i> Enviei</button>

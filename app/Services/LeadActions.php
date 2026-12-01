@@ -17,6 +17,7 @@ final class LeadActions
 {
     public const STAGES = ['novo', 'abordado', 'respondeu', 'reuniao', 'proposta', 'ganho', 'perdido'];
     private const FIRST_FOLLOW_UP_DAYS = 3;
+    private const SECOND_FOLLOW_UP_DAYS = 7;
 
     public function __construct(
         private readonly DailyRepository $daily,
@@ -51,14 +52,16 @@ final class LeadActions
     {
         $company = $this->require($id);
         $this->assertContactable($id);
-        $entry = $this->daily->entry($id);
-        if (($entry['status'] ?? null) === 'abordado') {
+        if (($this->daily->entry($id)['status'] ?? null) === 'abordado') {
             return; // clique repetido
         }
         $strategy = $this->daily->latestStrategy($id);
         $phone = (string) ($company['telefone_celular'] ?: $company['telefone_normalizado']);
         // Sem telefone, o contato foi pela DM do Instagram (enviada por você).
         $channel = $phone === '' && !empty($company['instagram']) ? 'instagram_dm' : 'whatsapp';
+        if ($channel === 'whatsapp' && $phone === '') {
+            throw new ValidationException(['lead' => 'Este lead não tem telefone nem Instagram.']);
+        }
         $this->daily->recordSent(
             $id,
             $strategy === null ? null : (int) $strategy['id'],
@@ -66,10 +69,56 @@ final class LeadActions
             $channel === 'whatsapp' ? $phone : (string) $company['instagram'],
             (string) ($strategy[$channel === 'whatsapp' ? 'whatsapp' : 'dm'] ?? ''),
         );
-        $next = (new DateTimeImmutable('+' . self::FIRST_FOLLOW_UP_DAYS . ' days'))->format('Y-m-d 09:00:00');
-        $this->daily->setPipeline($id, 'abordado', $next);
-        $this->daily->setStatus($id, 'abordado');
-        $this->daily->event($id, 'enviei', ['canal' => $channel]);
+        $this->afterContact($id, $channel, null);
+    }
+
+    /**
+     * Depois de qualquer contato (WhatsApp, DM, e-mail pelo Gmail ou pelo SMTP, follow-up): funil,
+     * fila do dia, próximo follow-up e histórico. No máximo três toques: primeiro, dia 3 e dia 7.
+     */
+    public function afterContact(int $id, string $channel, ?int $followUpDay, string $origin = 'painel'): void
+    {
+        $pipeline = $this->daily->pipeline($id);
+        $stage = $pipeline['etapa'] ?? 'novo';
+        if (in_array($stage, ['novo', 'abordado'], true)) {
+            $next = match ($followUpDay) {
+                null => $stage === 'abordado' && !empty($pipeline['proxima_acao_em'])
+                    ? $pipeline['proxima_acao_em']
+                    : (new DateTimeImmutable('+' . self::FIRST_FOLLOW_UP_DAYS . ' days'))->format('Y-m-d 09:00:00'),
+                3 => $this->dayOf($id, self::SECOND_FOLLOW_UP_DAYS),
+                default => null,
+            };
+            $this->daily->setPipeline($id, 'abordado', $next);
+        }
+        if ($this->daily->entry($id) !== null && ($this->daily->entry($id)['status'] ?? '') === 'pendente') {
+            $this->daily->setStatus($id, 'abordado');
+        }
+        $this->daily->event($id, $followUpDay === null ? 'enviei' : 'followup', ['canal' => $channel] + ($followUpDay === null ? [] : ['dia' => $followUpDay]));
+        if ($origin !== 'painel') {
+            $this->audit->add($origin, 'leads.contato', ['id' => $id, 'canal' => $channel, 'dia' => $followUpDay], 'ok');
+        }
+    }
+
+    /** Follow-up pulado: o próximo (dia 7) continua de pé; depois do dia 7, a sequência acaba. */
+    public function skipFollowUp(int $id, int $day): void
+    {
+        $this->require($id);
+        $pipeline = $this->daily->pipeline($id);
+        if (($pipeline['etapa'] ?? '') !== 'abordado') {
+            return;
+        }
+        $this->daily->setPipeline($id, 'abordado', $day === 3 ? $this->dayOf($id, self::SECOND_FOLLOW_UP_DAYS) : null);
+        $this->daily->event($id, 'followup_pulado', ['dia' => $day]);
+    }
+
+    /** Data do follow-up contada a partir do primeiro contato, nunca antes de amanhã. */
+    private function dayOf(int $id, int $days): string
+    {
+        $first = $this->daily->firstContact($id) ?? date('Y-m-d');
+        $date = (new DateTimeImmutable($first))->modify("+{$days} days");
+        $tomorrow = new DateTimeImmutable('tomorrow');
+
+        return max($date, $tomorrow)->format('Y-m-d 09:00:00');
     }
 
     /** Botão "Abrir DM": só registra; o envio é seu, no Instagram. */
@@ -83,6 +132,9 @@ final class LeadActions
     public function discard(int $id): void
     {
         $this->require($id);
+        if ($this->daily->entry($id) === null) {
+            $this->daily->enqueue($id, null, date('Y-m-d'));
+        }
         $this->daily->setStatus($id, 'descartado');
         $this->daily->event($id, 'descartado');
     }
@@ -103,6 +155,19 @@ final class LeadActions
         }
         $this->daily->setStatus($id, 'pendente');
         $this->daily->event($id, 'desfeito');
+    }
+
+    /** Tela Leads: coloca na fila de hoje quem ainda não passou por fila nenhuma. */
+    public function queueToday(int $id): bool
+    {
+        $this->require($id);
+        if ($this->daily->entry($id) !== null || $this->daily->isSuppressed($id) || $this->daily->firstContact($id) !== null) {
+            return false;
+        }
+        $this->daily->enqueue($id, null, date('Y-m-d'));
+        $this->daily->event($id, 'fila');
+
+        return true;
     }
 
     public function changeStage(int $id, string $stage, ?string $nextDate, ?string $notes): void

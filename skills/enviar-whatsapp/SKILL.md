@@ -1,6 +1,6 @@
 ---
 name: enviar-whatsapp
-description: Envia pelo WhatsApp Web as mensagens da Fila do dia do Meu Web Scraping em lotes de 10, um lead por vez, usando o Claude in Chrome, com o Cassiano presente. Use quando ele pedir "envia os WhatsApps da fila", "dispara as mensagens de hoje" "mais 10" ou /enviar-whatsapp.
+description: Envia pelo WhatsApp Web as mensagens da Fila do dia do Meu Web Scraping em lotes de 10, um lead por vez, usando o Claude in Chrome, com o Cassiano presente. Use quando ele pedir "envia os WhatsApps da fila", "dispara as mensagens de hoje", "mais 10" ou /enviar-whatsapp.
 ---
 
 # Enviar os WhatsApps da Fila do dia

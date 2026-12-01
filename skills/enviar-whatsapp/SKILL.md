@@ -22,16 +22,16 @@ Diga em uma linha o que vai fazer ("Lote de 10, só os escritos pelo Claude, 40 
 
 ## Preparar as abas
 
-1. Na aba do sistema, abra **Hoje**. Se o WhatsApp Web não estiver logado em outra aba, peça para ele logar e pare.
-2. Marque a opção **"Abrir no WhatsApp Web, sempre na mesma aba"** acima da fila, se estiver desmarcada. Com ela, o botão abre `web.whatsapp.com/send?...` direto na conversa, sem a tela "Abrir app".
+1. Na aba do sistema, abra **Hoje** e **recarregue a página** (Ctrl + Shift + R), para não usar uma versão antiga que ficou aberta. Confira que os cartões têm o atributo `data-lead` e que existe a opção `label[data-opcao="whatsapp-web"]`. Se não tiverem mesmo depois de recarregar, o sistema da hospedagem está desatualizado: pare e peça ao Cassiano para fazer o **Update from Remote** no cPanel. Se o WhatsApp Web não estiver logado em outra aba, peça para ele logar e pare.
+2. Marque a opção **"Abrir no WhatsApp Web, sempre na mesma aba"** acima da fila, se estiver desmarcada. Com ela, o botão abre `web.whatsapp.com/send?...` direto na conversa, sem a tela "Abrir app". Confira passando o mouse ou lendo o `href` do botão: tem de começar com `https://web.whatsapp.com/send`. Se começar com `wa.me`, a opção não está marcada.
 3. Clique no filtro de quem escreveu que corresponde ao combinado (ex.: **Escritos pelo Claude**).
 
 ## Para cada lead (um por vez, na ordem da tela)
 
-Os cartões são `li[data-lead]`. Pule o cartão que não bater com o combinado (`data-escrita`, `data-revisar`) ou que não tiver o botão `a[data-acao="whatsapp"]` visível.
+Os cartões são `li[data-lead]`. Pule o cartão que não bater com o combinado (`data-escrita`, `data-revisar`). Cartão que já foi aberto antes e não enviado mostra `a[data-acao="whatsapp-de-novo"]` ("Abrir de novo") no lugar do botão WhatsApp: use esse link no passo 2.
 
 1. **Guarde o começo do texto:** expanda a prévia da mensagem do cartão e anote as primeiras 60 letras, sem mudar nada.
-2. **Abra a conversa:** clique em `a[data-acao="whatsapp"]` no cartão. Ele abre ou reaproveita a aba do WhatsApp Web.
+2. **Abra a conversa:** clique em `a[data-acao="whatsapp"]` (ou `a[data-acao="whatsapp-de-novo"]`) no cartão. Ele abre ou reaproveita a aba do WhatsApp Web.
 3. **Na aba do WhatsApp**, espere a conversa carregar (até 30 s).
    - Se aparecer aviso de **número inválido** ("O número de telefone compartilhado por URL é inválido" ou parecido): feche o aviso, volte ao sistema, **não** marque Enviei, anote o lead como "número sem WhatsApp" e siga para o próximo.
    - Se o WhatsApp pedir login, mostrar QR code, alerta de **conta restrita/banida**, "você está enviando muitas mensagens" ou qualquer captcha: **pare tudo** e avise.

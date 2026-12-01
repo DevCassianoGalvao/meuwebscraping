@@ -76,7 +76,7 @@
         <h2 class="section-title !mb-0">Fila do dia</h2>
         <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp · D DM</span>
     </div>
-    <label x-show="d.leads.length" class="mb-2 hidden min-h-9 items-center gap-2 text-[13px] text-muted md:flex">
+    <label x-show="d.leads.length" data-opcao="whatsapp-web" class="mb-2 flex min-h-9 items-center gap-2 text-[13px] text-muted">
         <input type="checkbox" class="check" :checked="waWeb" @change="trocarWaWeb()"> Abrir no WhatsApp Web, sempre na mesma aba (sem a tela "Abrir app")
     </label>
     <div x-show="d.leads.length" class="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por quem escreveu">
@@ -166,7 +166,7 @@
                     <a class="btn btn-ghost sm:min-w-36" x-show="!l.numero && l.instagram" target="_blank" rel="noopener noreferrer" :href="perfil(l.instagram)"><i x-icon="'at-sign'"></i> Ver perfil</a>
                     <button type="button" data-acao="enviei" class="btn btn-primary sm:min-w-36" x-show="l.aberto || !l.numero" @click="enviei(l)" :disabled="!l.numero && !l.instagram"><i x-icon="'check'"></i> <span x-text="l.numero ? 'Enviei' : (l.instagram ? 'Enviei a DM' : 'Sem telefone')"></span></button>
                     <button type="button" class="btn btn-ghost" :disabled="!l.email" @click="emailCartao(l)"><i x-icon="'mail'"></i> <span x-text="l.email ? 'E-mail' : 'Sem e-mail'"></span></button>
-                    <a x-show="l.numero && l.aberto" class="btn btn-quiet col-span-2" :target="alvoWa()" :rel="relWa()" :href="wa(l.numero, l.whatsapp)">Abrir de novo</a>
+                    <a x-show="l.numero && l.aberto" data-acao="whatsapp-de-novo" class="btn btn-quiet col-span-2" :target="alvoWa()" :rel="relWa()" :href="wa(l.numero, l.whatsapp)">Abrir de novo</a>
                 </div>
                 <p x-show="l.numero && l.incerto" class="mt-2 flex items-center gap-1.5 text-xs text-muted"><i x-icon="'info'"></i> Telefone fixo: WhatsApp incerto.</p>
             </li>

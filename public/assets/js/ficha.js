@@ -49,7 +49,7 @@
     waWeb: (() => {
       try {
         const salvo = localStorage.getItem('mws.waweb');
-        return salvo === null ? window.matchMedia('(min-width: 768px)').matches : salvo === '1';
+        return salvo === null ? window.matchMedia('(pointer: fine)').matches : salvo === '1';
       } catch (e) { return false; }
     })(),
     wa(numero, texto) {

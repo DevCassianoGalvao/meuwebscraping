@@ -1,19 +1,24 @@
 ---
 name: enviar-whatsapp
-description: Envia pelo WhatsApp Web as mensagens da Fila do dia do Meu Web Scraping, um lead por vez, usando o Claude in Chrome, com o Cassiano presente. Use quando ele pedir "envia os WhatsApps da fila", "dispara as mensagens de hoje" ou /enviar-whatsapp.
+description: Envia pelo WhatsApp Web as mensagens da Fila do dia do Meu Web Scraping em lotes de 10, um lead por vez, usando o Claude in Chrome, com o Cassiano presente. Use quando ele pedir "envia os WhatsApps da fila", "dispara as mensagens de hoje" "mais 10" ou /enviar-whatsapp.
 ---
 
 # Enviar os WhatsApps da Fila do dia
 
 Você opera duas abas do Chrome do Cassiano: o sistema (Meu Web Scraping, tela **Hoje**) e o **WhatsApp Web** já logado. Para cada lead da fila: abre a conversa pelo botão do sistema, confere o texto, clica em enviar no WhatsApp e marca **Enviei** no sistema. Você não escreve nem altera mensagens.
 
-## Antes de começar (pergunte numa mensagem só, se ele não disse)
+## Lotes de 10
 
-1. **Quantos enviar agora.** Padrão: 10. Nunca mais que 40 por dia, somando os já marcados como abordados (cartão "Abordados" no topo de Hoje).
-2. **Quais.** Padrão: só os de texto **escrito pelo Claude** (`data-escrita="mcp"`) e sem "Revisar com atenção" (`data-revisar="0"`). Ele pode liberar também os de texto do modelo ou da API.
-3. **Endereço do sistema**, se você não souber (ex.: `https://cassianogalvao.com.br/scrap/`).
+Cada vez que a skill roda, envia **um lote de no máximo 10** e **para**. Para o próximo lote, o Cassiano chama de novo ("mais 10", "próximo lote" ou /enviar-whatsapp). Nunca emende dois lotes sem ele pedir.
 
-Repita o combinado em uma linha ("Vou enviar 10, só os escritos pelo Claude, com 40 a 90 s entre um e outro") e só comece depois do "ok".
+Limite do dia: 40, somando os já marcados como abordados (cartão "Abordados" no topo de Hoje). Se o lote passaria disso, envie só até 40 e avise.
+
+## Antes de começar
+
+- **Quais leads.** Padrão: só os de texto **escrito pelo Claude** (`data-escrita="mcp"`) e sem "Revisar com atenção" (`data-revisar="0"`). Ele pode liberar também os de texto do modelo ou da API; essa escolha vale para os lotes seguintes da mesma conversa.
+- **Endereço do sistema**, se você não souber (ex.: `https://cassianogalvao.com.br/scrap/`).
+
+Diga em uma linha o que vai fazer ("Lote de 10, só os escritos pelo Claude, 40 a 90 s entre um e outro") e só comece depois do "ok". Nos lotes seguintes da mesma conversa, não precisa pedir "ok" de novo: o pedido "mais 10" já é a confirmação.
 
 ## Preparar as abas
 
@@ -45,4 +50,4 @@ Os cartões são `li[data-lead]`. Pule o cartão que não bater com o combinado 
 
 ## No fim
 
-Responda com uma lista curta: enviados (nome), pulados e por quê (número sem WhatsApp, texto diferente, filtro), e se algo fez você parar.
+Ao fim do lote (ou se parar antes), responda com uma lista curta: enviados (nome), pulados e por quê (número sem WhatsApp, texto diferente, filtro), se algo fez você parar, quantos foram enviados hoje no total e quantos ainda restam na fila. Termine com: "Quando quiser, peça mais 10."

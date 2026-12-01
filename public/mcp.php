@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Request;
 use App\Mcp\McpEndpoint;
+use App\Setup\Updater;
 use GuzzleHttp\Psr7\ServerRequest;
 
 // Servidor MCP (Streamable HTTP sem estado, token Bearer).
@@ -14,9 +15,14 @@ if (!is_file($root . '/vendor/autoload.php') || !is_file($root . '/.env')) {
 }
 
 try {
+    require $root . '/app/Setup/Dependencies.php';
+    require $root . '/app/Setup/Updater.php';
+    Updater::dependencies($root);
+
     /** @var App\Core\Container $container */
     $container = require $root . '/app/bootstrap.php';
     ini_set('display_errors', '0');
+    Updater::database($root, static fn () => $container->get(PDO::class));
 
     $request = Request::fromGlobals();
     $base = ($request->isHttps() ? 'https' : 'http') . '://' . $request->host() . $request->basePath;

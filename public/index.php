@@ -7,6 +7,7 @@ use App\Core\Request;
 use App\Core\Router;
 use App\Core\Session;
 use App\Core\View;
+use App\Setup\Updater;
 
 // Ainda não instalado: leva à instalação pelo navegador.
 if (!is_file(dirname(__DIR__) . '/vendor/autoload.php') || !is_file(dirname(__DIR__) . '/.env')) {
@@ -18,8 +19,18 @@ if (!is_file(dirname(__DIR__) . '/vendor/autoload.php') || !is_file(dirname(__DI
     exit;
 }
 
+// Depois de um "Update from Remote": dependências e tabelas entram sozinhas.
+require dirname(__DIR__) . '/app/Setup/Dependencies.php';
+require dirname(__DIR__) . '/app/Setup/Updater.php';
+Updater::dependencies(dirname(__DIR__));
+
 /** @var App\Core\Container $container */
 $container = require dirname(__DIR__) . '/app/bootstrap.php';
+try {
+    Updater::database(BASE_PATH, static fn () => $container->get(PDO::class));
+} catch (Throwable $e) {
+    error_log('Atualização do banco falhou: ' . $e);
+}
 $config = $container->get('config');
 
 $request = Request::fromGlobals();

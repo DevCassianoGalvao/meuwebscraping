@@ -10,6 +10,7 @@
 /storage/locks/*
 !/storage/locks/.gitkeep
 /storage/install.key
+/storage/schema.version
 
 .DS_Store
 Thumbs.db

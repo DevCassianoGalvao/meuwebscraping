@@ -87,7 +87,7 @@ O subcaminho usa o certificado do próprio domínio. Se o site ainda abre sem ca
 
 ## Atualizar
 
-cPanel → Git Version Control → **Manage** → aba **Pull or Deploy** → **Update from Remote**. O cron aplica sozinho, em até 5 minutos, dependências e tabelas novas.
+cPanel → Git Version Control → **Manage** → aba **Pull or Deploy** → **Update from Remote**. Na primeira visita ao sistema (ou na próxima execução do cron), dependências e tabelas novas entram sozinhas.
 
 ## Cópias de segurança
 

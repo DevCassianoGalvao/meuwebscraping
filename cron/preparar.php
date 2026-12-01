@@ -2,31 +2,25 @@
 
 declare(strict_types=1);
 
-// Incluído pelos dois crons: depois de um "Update from Remote", extrai dependências novas e aplica
-// as migrations pendentes, sem precisar de Terminal. Devolve o contêiner, ou encerra se não houver
+// Incluído pelos dois crons: deixa a instalação em dia (como o site também faz) e Devolve o contêiner, ou encerra se não houver
 // instalação.
-use App\Core\Lock;
 use App\Setup\Dependencies;
-use App\Setup\Migrator;
+use App\Setup\Updater;
 
 $base = dirname(__DIR__);
 require $base . '/app/Setup/Dependencies.php';
+require $base . '/app/Setup/Updater.php';
 
 if (!Dependencies::ready($base) || !is_file($base . '/.env')) {
     exit(0); // ainda não instalado
 }
-Dependencies::refresh($base);
+Updater::dependencies($base);
 
 /** @var App\Core\Container $container */
 $container = require $base . '/app/bootstrap.php';
 
-$migrating = Lock::acquire($base . '/storage/locks', 'migrate');
-if ($migrating === null) {
-    exit(0); // o outro cron está atualizando o banco
-}
-foreach (Migrator::run($container->get(PDO::class), $base . '/database/migrations') as $name) {
+foreach (Updater::database($base, static fn () => $container->get(PDO::class)) as $name) {
     echo date('H:i') . "  migration aplicada: {$name}\n";
 }
-$migrating->release();
 
 return $container;

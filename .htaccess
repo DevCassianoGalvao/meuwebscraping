@@ -1,4 +1,4 @@
-# Plano B para hospedagem que não deixa apontar o domínio para public/.
+# Plano B: projeto inteiro dentro da pasta pública (raiz ou subpasta).
 # Tudo é reescrito para public/, então .env, vendor/, app/ e storage/ nunca são servidos.
 <FilesMatch "^\.">
     Require all denied
@@ -6,6 +6,12 @@
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Nada começando com ponto (.env, .git) sai daqui. /.well-known fica livre para o SSL.
+    RewriteRule (^|/)\.(?!well-known/) - [F]
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
 </IfModule>

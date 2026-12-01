@@ -64,6 +64,18 @@ final class RouterTest extends TestCase
         self::assertSame(['status' => 405, 'allowed' => ['GET']], $this->router->match('POST', '/leads/1'));
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['/login', '/index.php', '', '/login'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/scrap/login', '/scrap/index.php', '/scrap', '/login'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/scrap', '/scrap/index.php', '/scrap', '/'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/scrap/leads/4', '/scrap/public/index.php', '/scrap', '/leads/4'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/scrap/public/login', '/scrap/public/index.php', '/scrap/public', '/login'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/login', '/public/index.php', '', '/login'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/scrapbook', '/scrap/index.php', '', '/scrapbook'])]
+    public function test_instalacao_em_subpasta(string $uri, string $script, string $base, string $path): void
+    {
+        self::assertSame([$base, $path], \App\Core\Request::splitBase($uri, $script));
+    }
+
     public function test_pontos_na_url_nao_viram_curinga(): void
     {
         $this->router->get('/arquivo.csv', ['Export', 'csv']);

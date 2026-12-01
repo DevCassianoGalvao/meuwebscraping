@@ -1,6 +1,6 @@
 # Instalação no cPanel (Napoleon Host)
 
-Endereço: `https://scrap.cassianogalvao.com.br`. Os nomes dos menus podem variar um pouco entre temas do cPanel.
+Endereço: `https://cassianogalvao.com.br/scrap`. Os nomes dos menus podem variar um pouco entre temas do cPanel.
 
 ## 1. Código (Git Version Control)
 
@@ -15,21 +15,25 @@ cPanel → **Git™ Version Control** → **Create**:
 
 Se o repositório for privado, use a chave de leitura (seção **Repositório privado**, no fim).
 
-## 2. Subdomínio
+## 2. Publicar em `/scrap`
 
-cPanel → **Domínios** → **Criar um novo domínio**:
+Faça tudo **na conta cPanel que hospeda o site `cassianogalvao.com.br`**. Em outra conta, o endereço não funciona.
 
-- Domínio: `scrap.cassianogalvao.com.br`
-- **Desmarque** "Compartilhar a raiz do documento"
-- Raiz do documento: `meuwebscraping/public`
+No Terminal do cPanel, crie um atalho dentro da pasta do site para a pasta `public` do projeto:
 
-A raiz precisa terminar em `/public`. Assim o `.env` e o código ficam fora da web.
+```sh
+ln -s ~/meuwebscraping/public ~/public_html/scrap
+```
 
-Se o DNS do domínio não estiver na Napoleon (Cloudflare, Registro.br etc.), crie um registro **A** `scrap` apontando para o IP da hospedagem.
+- **Não crie a pasta `scrap` antes** pelo Gerenciador de Arquivos. Se ela já existir, o atalho é criado dentro dela; apague a pasta vazia primeiro.
+- Se `cassianogalvao.com.br` não for o domínio principal da conta, troque `~/public_html` pela raiz do documento dele (veja em **Domínios**).
+- Assim o código e o `.env` ficam fora da pasta pública.
+
+Alternativa, se o atalho der erro 403 ou 404: no passo 1, clone direto em `public_html/scrap` (a pasta não pode existir). O `.htaccess` do projeto bloqueia o acesso ao código; confira a seção "Conferir se está tudo certo". Nesse caso use `cd ~/public_html/scrap` nos comandos.
 
 ## 3. PHP
 
-cPanel → **MultiPHP Manager** (ou **Select PHP Version**): escolha **PHP 8.2 ou maior** para o subdomínio.
+cPanel → **MultiPHP Manager** (ou **Select PHP Version**): o domínio precisa de **PHP 8.2 ou maior**. A troca vale também para o site principal; se ele usa PHP antigo, teste-o depois.
 Extensões necessárias: `curl`, `dom`, `json`, `mbstring`, `pdo_mysql`, `sodium`. O instalador avisa se faltar alguma.
 
 ## 4. Banco de dados
@@ -64,19 +68,19 @@ Se o plano não permitir cron a cada minuto, use o menor intervalo disponível.
 
 ## 7. HTTPS
 
-cPanel → **SSL/TLS Status** → marque o subdomínio → **Run AutoSSL**. Depois, em **Domínios**, ligue **Forçar redirecionamento HTTPS** no subdomínio.
+O subcaminho usa o certificado do próprio domínio. Se o site ainda abre sem cadeado, rode **SSL/TLS Status → Run AutoSSL** e ligue **Forçar redirecionamento HTTPS** em **Domínios**.
 
 ## 8. No sistema
 
-1. Abra `https://scrap.cassianogalvao.com.br` e entre.
-2. **Configurações → Coleta:** token da Apify, "Endereço público do sistema" = `https://scrap.cassianogalvao.com.br`, lugares por dia (sugestão: 45).
+1. Abra `https://cassianogalvao.com.br/scrap` e entre.
+2. **Configurações → Coleta:** token da Apify, "Endereço público do sistema" = `https://cassianogalvao.com.br/scrap`, lugares por dia (sugestão: 45).
 3. **Configurações → E-mail:** crie uma conta em cPanel → **Contas de e-mail** e use o servidor SMTP indicado em "Conectar dispositivos" (porta 465 ou 587).
 4. **Configurações → Inteligência artificial:** chave da Anthropic.
 5. Clique **Testar** em cada cartão.
 
 ## Conferir se está tudo certo
 
-- `https://scrap.cassianogalvao.com.br/.env` deve dar erro (403 ou 404), nunca mostrar conteúdo.
+- `https://cassianogalvao.com.br/scrap/.env` e `https://cassianogalvao.com.br/scrap/composer.json` devem dar erro (403 ou 404), nunca mostrar conteúdo.
 - Cinco minutos depois de cadastrar o cron: `cat ~/meuwebscraping/storage/logs/cron.log` não deve ter erros (vazio é normal).
 
 ## Atualizar
@@ -93,8 +97,8 @@ cPanel → **SSL/TLS Status** → marque o subdomínio → **Run AutoSSL**. Depo
 
 | Sintoma | Causa provável |
 |---|---|
-| Erro 500 em todas as páginas | PHP do subdomínio abaixo de 8.2, ou instalador não rodado. Veja `storage/logs/php-error.log` |
-| Lista de arquivos ou página padrão | Raiz do documento não aponta para `meuwebscraping/public` |
+| Erro 500 em todas as páginas | PHP do domínio abaixo de 8.2, ou instalador não rodado. Veja `storage/logs/php-error.log` |
+| `/scrap` dá 404 ou mostra o site principal | Atalho criado em outra pasta ou conta; confira com `ls -l ~/public_html/scrap` |
 | "Update from Remote" reclama de alterações locais | `git status` no Terminal mostra o arquivo alterado |
 | Coletas não andam | Cron não cadastrado ou com caminho de PHP diferente do mostrado pelo instalador |
 

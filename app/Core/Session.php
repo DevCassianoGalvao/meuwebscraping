@@ -10,7 +10,7 @@ final class Session
      * Sessões ficam em storage/sessions: em hospedagem compartilhada o /tmp é comum
      * a vários sites e a limpeza de outro site pode derrubar o seu login.
      */
-    public static function start(bool $https, string $savePath, int $lifetime): void
+    public static function start(bool $https, string $savePath, int $lifetime, string $cookiePath = '/'): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
             return;
@@ -26,7 +26,8 @@ final class Session
         session_name('mws_sessao');
         session_set_cookie_params([
             'lifetime' => $lifetime,
-            'path' => '/',
+            // Em subpasta, o cookie não é enviado ao resto do site.
+            'path' => $cookiePath,
             'secure' => $https,
             'httponly' => true,
             'samesite' => 'Lax',

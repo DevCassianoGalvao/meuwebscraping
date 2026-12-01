@@ -26,15 +26,7 @@ final class Request
         $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         $uri = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
 
-        // Instalação em subpasta: remove o prefixo só quando a URL realmente começa com ele.
-        // Com o .htaccess da raiz reescrevendo para public/, o SCRIPT_NAME traz /public mas a URL não.
-        $dir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
-        $base = ($dir === '/' || $dir === '.') ? '' : rtrim($dir, '/');
-        if ($base !== '' && ($uri === $base || str_starts_with($uri, $base . '/'))) {
-            $uri = substr($uri, strlen($base)) ?: '/';
-        } else {
-            $base = '';
-        }
+        [$base, $uri] = self::splitBase($uri, (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
 
         $body = $_POST;
         if (str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) {
@@ -43,6 +35,29 @@ final class Request
         }
 
         return new self($method, Router::normalize($uri), $base, $_GET, $body, $_SERVER);
+    }
+
+    /**
+     * Separa a subpasta da instalação do caminho da rota. Só remove um prefixo com que a URL
+     * realmente começa: com o .htaccess da raiz reescrevendo para public/, o SCRIPT_NAME traz
+     * /public (ex.: /scrap/public/index.php) e a URL não (/scrap/login).
+     *
+     * @return array{0:string, 1:string} [subpasta sem barra no final, caminho restante]
+     */
+    public static function splitBase(string $uri, string $scriptName): array
+    {
+        $dir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/.');
+        $candidates = [$dir];
+        if (str_ends_with($dir, '/public')) {
+            $candidates[] = substr($dir, 0, -strlen('/public'));
+        }
+        foreach ($candidates as $base) {
+            if ($base !== '' && ($uri === $base || str_starts_with($uri, $base . '/'))) {
+                return [$base, substr($uri, strlen($base)) ?: '/'];
+            }
+        }
+
+        return ['', $uri];
     }
 
     public function input(string $key, mixed $default = null): mixed

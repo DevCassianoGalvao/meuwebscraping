@@ -14,7 +14,7 @@ $config = $container->get('config');
 
 $request = Request::fromGlobals();
 View::configure(BASE_PATH . '/app/Views', $request->basePath);
-Session::start($request->isHttps(), BASE_PATH . '/storage/sessions', $config['sessao_duracao_segundos']);
+Session::start($request->isHttps(), BASE_PATH . '/storage/sessions', $config['sessao_duracao_segundos'], $request->basePath . '/');
 
 $router = new Router();
 (require BASE_PATH . '/config/routes.php')($router);

@@ -120,7 +120,7 @@ final class DailyRoutine
             if (!$viaApi) {
                 $this->writer->writeTemplate($companyId);
                 $template++;
-            } elseif (!$this->campaigns->hasMessageJob($companyId)) {
+            } elseif (!$this->daily->hasMessageJob($companyId)) {
                 $this->jobs->push('ai.strategy', ['company_id' => $companyId], 0, 2);
                 $queued++;
             }

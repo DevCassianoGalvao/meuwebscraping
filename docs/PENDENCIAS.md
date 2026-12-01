@@ -9,8 +9,8 @@ Fundação, protótipo, Configurações e primeiro acesso, Apify e fila, importa
 Já existe a base de aprovação de e-mail (`EmailQueue`, `EmailRepository`) e de relatórios (`ReportRepository`: lista de leads, follow-ups, métricas, jobs com erro).
 
 ## 1. Forçar rodada de teste
-- [ ] Botão na campanha: coletar, processar a fila e montar a Fila do dia na hora, pela tela, sem esperar o cron nem o dia útil, com progresso e erros visíveis.
-- [ ] Escolher quem escreve nesse teste: Claude (deixar sem mensagem), API ou modelo.
+- [x] Botão na campanha: coletar, processar a fila e montar a Fila do dia na hora, pela tela, sem esperar o cron nem o dia útil, com progresso e erros visíveis.
+- [x] Escolher quem escreve nesse teste: Claude (deixar sem mensagem), API ou modelo.
 
 ## 2. E-mail e funil
 - [ ] Modo de envio em Configurações: **Gmail (padrão)** ou fila SMTP.

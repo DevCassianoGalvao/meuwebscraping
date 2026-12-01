@@ -107,6 +107,48 @@ final class DailyRoutineTest extends TestCase
         return (int) $this->pdo->query($sql)->fetchColumn();
     }
 
+    /** @return array<string,mixed> andamento final */
+    private function forceRun(string $writer): array
+    {
+        $forced = $this->c->get(\App\Services\ForcedRun::class);
+        $forced->start($this->campaign, $writer, true, 10);
+        for ($i = 0; $i < 10; $i++) {
+            $this->pdo->exec("UPDATE jobs SET executar_em = NOW() WHERE status = 'pendente'");
+            $report = $forced->step(date('Y-m-d'));
+            if ($report['fase'] === 'concluida') {
+                return $report;
+            }
+        }
+        self::fail('A rodada forçada não terminou');
+    }
+
+    public function test_rodada_forcada_monta_a_fila_na_hora_e_espera_o_claude(): void
+    {
+        $report = $this->forceRun('mcp');
+
+        self::assertSame([3, 1, 1, 1], [$report['empresas'], $report['entraram'], $report['na_fila'], $report['sem_mensagem']]);
+        self::assertSame('pronto', $report['buscas'][0]['status']);
+        self::assertSame([], $report['erros']);
+        // Rodada menor que a do dia é teste: nada fica marcado como varrido.
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM campaigns WHERE COALESCE(bairros_varridos_json, '[]') = '[]'"));
+
+        // O plano B da rotina não escreve por cima de quem espera o Claude.
+        $first = $this->scalar('SELECT company_id FROM daily_queue LIMIT 1');
+        $this->at('06:00');
+        $this->at('08:35');
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM strategies WHERE company_id = {$first}"));
+    }
+
+    public function test_rodada_forcada_com_modelo_e_sem_chave_da_api(): void
+    {
+        $this->forceRun('template');
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM strategies WHERE provider = 'template'"));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM outreach'));
+
+        $this->expectException(ValidationException::class);
+        $this->c->get(\App\Services\ForcedRun::class)->start($this->campaign, 'api', false);
+    }
+
     public function test_dia_completo_cada_etapa_uma_vez(): void
     {
         self::assertSame([], $this->at('05:59'));

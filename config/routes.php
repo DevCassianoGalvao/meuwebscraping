@@ -58,6 +58,8 @@ return static function (Router $r): void {
     $r->post('/campanhas', [CampaignController::class, 'save'], $auth);
     $r->post('/campanhas/{id}/status', [CampaignController::class, 'status'], $auth);
     $r->post('/campanhas/{id}/rodar', [CampaignController::class, 'run'], $auth);
+    $r->post('/campanhas/rodada/passo', [CampaignController::class, 'step'], $auth);
+    $r->post('/campanhas/rodada/fechar', [CampaignController::class, 'closeRun'], $auth);
     $r->post('/campanhas/{id}/duplicar', [CampaignController::class, 'duplicate'], $auth);
     $r->post('/campanhas/{id}/recomecar', [CampaignController::class, 'reset'], $auth);
     $r->get('/pipeline', [PageController::class, 'pipeline'], $auth);

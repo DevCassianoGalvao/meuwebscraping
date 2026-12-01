@@ -43,14 +43,15 @@ final class CampaignRunner
      * O que a próxima rodada faria, sem gastar nada.
      *
      * @param array<string,mixed> $campaign
+     * @param int|null $places limite de lugares; null = o de Configurações
      * @return array{alvos:list<string>, por_termo:int, lugares:int, custo_usd:float}
      */
-    public function plan(array $campaign): array
+    public function plan(array $campaign, ?int $places = null): array
     {
         $all = json_decode((string) $campaign['bairros_json'], true) ?: [self::CITY];
         $pending = array_values(array_diff($all, $this->swept($campaign)));
 
-        $daily = max(1, (int) $this->cards->value('coleta', 'lugares_dia'));
+        $daily = max(1, $places ?? (int) $this->cards->value('coleta', 'lugares_dia'));
         $terms = max(1, count(json_decode((string) $campaign['termos_json'], true) ?: []));
         // Cidade toda usa o limite inteiro; por bairro, fatias de até 20 lugares.
         $perRun = $pending === [self::CITY] ? $daily : min($daily, self::PLACES_PER_NEIGHBORHOOD);
@@ -81,17 +82,20 @@ final class CampaignRunner
     }
 
     /**
+     * Uma rodada menor que a do dia é um teste: o bairro não fica marcado como varrido.
+     *
      * @return int quantas buscas foram enfileiradas (0 = todos os bairros já varridos)
      * @throws ValidationException quando o teto de gasto não permite
      */
-    public function run(int $campaignId, string $origin = 'painel'): int
+    public function run(int $campaignId, string $origin = 'painel', ?int $places = null): int
     {
         $campaign = $this->campaigns->find($campaignId)
             ?? throw new ValidationException(['id' => 'Campanha não encontrada.']);
         if ($this->campaigns->running($campaignId) > 0) {
             throw new ValidationException(['id' => 'Esta campanha já está coletando.']);
         }
-        $plan = $this->plan($campaign);
+        $sample = $places !== null && $places < (int) $this->cards->value('coleta', 'lugares_dia');
+        $plan = $this->plan($campaign, $places);
         if ($plan['alvos'] === []) {
             return 0;
         }
@@ -114,9 +118,11 @@ final class CampaignRunner
             );
             $swept[] = $target;
         }
-        $this->campaigns->update($campaignId, [
-            'bairros_varridos_json' => json_encode(array_values(array_unique($swept)), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-        ]);
+        if (!$sample) {
+            $this->campaigns->update($campaignId, [
+                'bairros_varridos_json' => json_encode(array_values(array_unique($swept)), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ]);
+        }
         $this->audit->add($origin, 'campanhas.rodar', ['id' => $campaignId, 'buscas' => count($plan['alvos'])], 'ok');
 
         return count($plan['alvos']);

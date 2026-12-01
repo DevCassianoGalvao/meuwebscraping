@@ -13,7 +13,7 @@ final class RodarCampanhaAgora extends Tool
     public const NAME = 'rodar_campanha_agora';
     public const GROUP = 'campanhas';
     public const WRITES = true;
-    public const DESCRIPTION = 'Enfileira uma coleta da campanha agora (gasta crédito da Apify, respeitando o teto mensal). O cron processa em alguns minutos.';
+    public const DESCRIPTION = 'Enfileira uma coleta da campanha agora (gasta crédito da Apify, respeitando o teto mensal). O cron processa em alguns minutos; para processar na hora, use o botão Rodar agora na tela Campanhas.';
 
     public function properties(): array
     {

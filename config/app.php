@@ -15,4 +15,6 @@ return [
 
     // Cron: tempo máximo de cada execução do worker (hospedagem compartilhada).
     'worker_limite_segundos' => 45,
+    // Fatia menor quando é a tela que processa: a requisição precisa responder rápido.
+    'rodada_forcada_segundos' => 25,
 ];

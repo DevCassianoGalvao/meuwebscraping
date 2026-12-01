@@ -11,6 +11,7 @@ use App\Core\Auth;
 use App\Core\Container;
 use App\Core\Database;
 use App\Core\Env;
+use App\Core\Lock;
 use App\Mcp\LeadView;
 use App\Mcp\McpEndpoint;
 use App\Mcp\McpRepository;
@@ -47,6 +48,7 @@ use App\Services\Crypto;
 use App\Services\DailyRoutine;
 use App\Services\Diagnosis;
 use App\Services\EmailQueue;
+use App\Services\ForcedRun;
 use App\Services\Jobs\ApifyImportJob;
 use App\Services\Jobs\ApifyPollJob;
 use App\Services\Jobs\ApifyStartJob;
@@ -236,6 +238,26 @@ $c->set(DailyRoutine::class, static fn (Container $c) => new DailyRoutine(
     $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),
     $c->get(DailyRepository::class), $c->get(Settings::class), $c->get(SettingsCards::class),
     $c->get(MailTransport::class), $c->get(AuditLogRepository::class), $c->get(StrategyWriter::class), $c->get(JobQueue::class),
+));
+
+// Rodada forçada pela tela: usa a mesma trava do cron para não processar em dobro.
+$c->set(ForcedRun::class, static fn (Container $c) => new ForcedRun(
+    $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),
+    $c->get(DailyRepository::class), $c->get(Settings::class), $c->get(StrategyWriter::class),
+    $c->get(JobQueue::class), $c->get(AuditLogRepository::class),
+    static function () use ($c): bool {
+        $lock = Lock::acquire(BASE_PATH . '/storage/locks', 'worker');
+        if ($lock === null) {
+            return false;
+        }
+        try {
+            $c->get(Worker::class)->run($c->get('config')['rodada_forcada_segundos'], 'tela');
+        } finally {
+            $lock->release();
+        }
+
+        return true;
+    },
 ));
 
 // E-mail, relatórios e conector MCP.

@@ -20,7 +20,7 @@ final class Lock
         if (!is_dir($dir)) {
             mkdir($dir, 0700, true);
         }
-        $handle = fopen($dir . '/' . $name . '.lock', 'c');
+        $handle = @fopen($dir . '/' . $name . '.lock', 'c');
         if ($handle === false) {
             return null;
         }

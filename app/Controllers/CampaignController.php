@@ -11,7 +11,9 @@ use App\Repositories\PlaybookRepository;
 use App\Services\Apify\SpendLedger;
 use App\Services\CampaignRunner;
 use App\Services\Campaigns;
+use App\Services\ForcedRun;
 use App\Services\SettingsCards;
+use App\Services\StrategyWriter;
 use App\Services\ValidationException;
 use Closure;
 
@@ -59,12 +61,38 @@ final class CampaignController extends Controller
     /** @param array<string,string> $params */
     public function run(Request $request, array $params): Response
     {
-        return $this->act(function () use ($params): string {
-            $searches = $this->container->get(CampaignRunner::class)->run((int) $params['id']);
+        return $this->act(function () use ($request, $params): string {
+            $places = (int) $request->input('lugares', 0);
+            $collect = filter_var($request->input('coletar', true), FILTER_VALIDATE_BOOL);
+            $this->forced()->start(
+                (int) $params['id'],
+                (string) $request->input('escritor', 'mcp'),
+                $collect,
+                $places > 0 ? $places : null,
+            );
 
-            return $searches > 0
-                ? "{$searches} busca(s) na fila. A coleta começa em instantes."
-                : 'Todos os bairros já foram varridos. Adicione bairros ou recomece a varredura.';
+            return 'Rodada iniciada. Deixe esta tela aberta.';
+        });
+    }
+
+    /** Uma fatia da rodada forçada. Demora alguns segundos. */
+    public function step(Request $request): Response
+    {
+        // Libera a sessão para as outras telas continuarem respondendo.
+        session_write_close();
+        set_time_limit(90);
+        ignore_user_abort(true);
+        $this->forced()->step(date('Y-m-d'));
+
+        return Response::json($this->state());
+    }
+
+    public function closeRun(Request $request): Response
+    {
+        return $this->act(function (): string {
+            $this->forced()->clear();
+
+            return 'Acompanhamento fechado.';
         });
     }
 
@@ -155,6 +183,9 @@ final class CampaignController extends Controller
         $maps = $this->container->get('apify.config')['google_maps'];
 
         return [
+            'rodada' => $this->forced()->report(date('Y-m-d')),
+            'tem_api' => $this->container->get(StrategyWriter::class)->apiAvailable(),
+            'escritor_padrao' => $cards->value('ia', 'gerador') === 'api' ? 'api' : 'mcp',
             'campanhas' => $campaigns,
             'playbooks' => array_map(
                 static fn (array $p) => ['id' => (int) $p['id'], 'nome' => $p['nome']],
@@ -168,6 +199,11 @@ final class CampaignController extends Controller
             'usd_por_lugar' => $maps['usd_por_lugar'],
             'dia_hoje' => (int) date('N'),
         ];
+    }
+
+    private function forced(): ForcedRun
+    {
+        return $this->container->get(ForcedRun::class);
     }
 
     private function service(): Campaigns

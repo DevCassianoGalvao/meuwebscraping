@@ -7,11 +7,15 @@ document.addEventListener('alpine:init', () => {
     cidadeNova: '',
     erros: {},
     ocupado: false,
+    opcoes: { coletar: true, lugares: 10, escritor: 'mcp' },
+    acompanhando: false,
+    falha: '',
     semana: [{ n: 1, nome: 'Seg' }, { n: 2, nome: 'Ter' }, { n: 3, nome: 'Qua' }, { n: 4, nome: 'Qui' }, { n: 5, nome: 'Sex' }],
 
     init() {
+      this.acompanhar();
       setInterval(async () => {
-        if (this.form || this.confirmar || document.hidden || !this.d.campanhas.some((c) => c.rodando)) return;
+        if (this.form || this.confirmar || this.acompanhando || document.hidden || !this.d.campanhas.some((c) => c.rodando)) return;
         try { this.d = await window.api('/campanhas/estado'); } catch (e) { /* tenta depois */ }
       }, 15000);
     },
@@ -62,10 +66,77 @@ document.addEventListener('alpine:init', () => {
       if (await this.enviar('/campanhas', Object.fromEntries(campos.map((k) => [k, this.form[k]])))) this.form = null;
     },
     alternar(c) { this.enviar('/campanhas/' + c.id + '/status', { ativa: !c.ativa }); },
+    /* Rodada forçada: a tela pede uma fatia do trabalho por vez. */
+    usd3(v) { return 'US$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }); },
+    podeColetar(c) { return c.rodando || c.plano.alvos.length > 0; },
+    abrirRodada(c) {
+      this.erros = {};
+      this.opcoes = { coletar: this.podeColetar(c), lugares: Math.min(10, this.d.lugares_dia), escritor: this.d.escritor_padrao };
+      this.confirmar = { tipo: 'rodar', c };
+    },
     async rodar() {
       const id = this.confirmar.c.id;
-      await this.enviar('/campanhas/' + id + '/rodar', {});
-      this.confirmar = null;
+      if (await this.enviar('/campanhas/' + id + '/rodar', { ...this.opcoes })) {
+        this.confirmar = null;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.acompanhar();
+      }
+    },
+    async acompanhar() {
+      if (this.acompanhando) return;
+      this.acompanhando = true;
+      this.falha = '';
+      let erros = 0;
+      while (this.d.rodada && this.d.rodada.fase !== 'concluida' && erros < 5) {
+        try {
+          const data = await window.api('/campanhas/rodada/passo', {});
+          if (!this.d.rodada) break; // fechada enquanto esperava
+          this.d = data;
+          erros = 0;
+          this.falha = '';
+        } catch (e) {
+          erros++;
+          this.falha = e.message + (erros < 5 ? ' Tentando de novo.' : ' Recarregue a página para continuar.');
+        }
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+      this.acompanhando = false;
+    },
+    async fecharRodada() {
+      const rodada = this.d.rodada;
+      if (rodada && rodada.fase !== 'concluida' && !confirm('Parar de acompanhar? A coleta continua pelo cron, mas a fila não será montada agora.')) return;
+      this.d.rodada = null;
+      await this.enviar('/campanhas/rodada/fechar', {});
+    },
+    tituloRodada() {
+      const r = this.d.rodada;
+      const fase = { coletando: 'Coletando', escrevendo: 'Escrevendo as mensagens', concluida: 'Rodada concluída' }[r.fase];
+      return fase + ': ' + r.nome;
+    },
+    situacao(b) {
+      const nomes = { pendente: 'na fila', coletando: 'coletando', importando: 'importando', pronto: 'pronta', falhou: 'falhou', bloqueada: 'bloqueada pelo teto' };
+      return (nomes[b.status] || b.status) + (b.status === 'pronto' && b.itens !== null ? ' (' + b.itens + ')' : '');
+    },
+    etapa(tipo) {
+      return { 'apify.start': 'Início da busca', 'apify.poll': 'Consulta da busca', 'apify.import': 'Importação', 'enrich.contacts': 'Contatos do site', diagnose: 'Avaliação', 'ai.strategy': 'Mensagem' }[tipo] || tipo;
+    },
+    andamento() {
+      const r = this.d.rodada;
+      if (r.ocupado) return 'O cron está processando agora; sigo acompanhando.';
+      return r.fase === 'escrevendo' ? r.sem_mensagem + ' mensagem(ns) por escrever.' : 'A busca na Apify leva de 1 a alguns minutos. ' + r.pendentes + ' tarefa(s) na fila.';
+    },
+    resultado() {
+      const r = this.d.rodada;
+      if (r.na_fila === 0) {
+        if (r.empresas === 0) {
+          return r.erros.length || r.buscas.some((b) => b.status !== 'pronto') ? 'A busca não trouxe empresas. Veja o erro abaixo.' : 'A busca não encontrou empresas com esses termos nesse local.';
+        }
+        return r.com_nota === 0 ? 'Nenhum lead entrou: nenhuma empresa atingiu a nota mínima. Veja os erros abaixo ou baixe a nota da campanha.'
+          : 'Nenhum lead entrou: os filtros barraram todos, ou eles já passaram pela fila.';
+      }
+      const entrou = r.entraram + ' lead(s) entraram agora; ' + r.na_fila + ' na fila de hoje.';
+      if (r.escritor === 'mcp' && r.sem_mensagem > 0) return entrou + ' Agora peça no Claude: "escreva as mensagens da fila de hoje".';
+      return entrou;
     },
     async duplicar() {
       if (await this.enviar('/campanhas/' + this.confirmar.c.id + '/duplicar', { cidade: this.cidadeNova })) this.confirmar = null;

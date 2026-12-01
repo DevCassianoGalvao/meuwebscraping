@@ -111,23 +111,72 @@ final class CampaignRepository
         return (int) $stmt->fetchColumn();
     }
 
+    /** @return array{busca:int, job:int} últimos ids, para separar o que uma rodada criou */
+    public function lastIds(): array
+    {
+        return [
+            'busca' => (int) $this->pdo->query('SELECT COALESCE(MAX(id), 0) FROM searches')->fetchColumn(),
+            'job' => (int) $this->pdo->query('SELECT COALESCE(MAX(id), 0) FROM jobs')->fetchColumn(),
+        ];
+    }
+
+    /** @return list<array{bairro:?string, status:string, itens:?int}> */
+    public function searchesAfter(int $campaignId, int $searchId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT bairro, status, itens FROM searches WHERE campaign_id = :c AND id > :s ORDER BY id'
+        );
+        $stmt->execute(['c' => $campaignId, 's' => $searchId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /** @return list<array{tipo:string, status:string, erro:string}> erros de jobs criados depois de $jobId */
+    public function jobErrorsAfter(int $jobId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT tipo, status, ultimo_erro AS erro FROM jobs
+             WHERE id > :id AND ultimo_erro IS NOT NULL AND status <> 'concluido' ORDER BY id DESC LIMIT 5"
+        );
+        $stmt->execute(['id' => $jobId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /** @param list<string> $types jobs desses tipos que ainda vão rodar */
+    public function openJobs(array $types): int
+    {
+        $marks = implode(',', array_fill(0, count($types), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('pendente', 'executando') AND tipo IN ({$marks})"
+        );
+        $stmt->execute($types);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** @return array{empresas:int, com_nota:int} empresas já encontradas pela campanha */
+    public function funnel(int $campaignId, int $minimumScore): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) AS empresas, COALESCE(SUM(s.total >= :nota), 0) AS com_nota
+             FROM companies c LEFT JOIN scores s ON s.company_id = c.id
+             WHERE EXISTS (SELECT 1 FROM raw_payloads r
+                           JOIN apify_runs a ON a.id = r.apify_run_id
+                           JOIN searches b ON b.id = a.search_id
+                           WHERE r.company_id = c.id AND b.campaign_id = :campanha)'
+        );
+        $stmt->execute(['nota' => $minimumScore, 'campanha' => $campaignId]);
+        $row = $stmt->fetch();
+
+        return ['empresas' => (int) $row['empresas'], 'com_nota' => (int) $row['com_nota']];
+    }
+
     public function pendingMessageJobs(): int
     {
         return (int) $this->pdo->query(
             "SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status IN ('pendente', 'executando') AND executar_em <= NOW()"
         )->fetchColumn();
-    }
-
-    public function hasMessageJob(int $companyId): bool
-    {
-        $stmt = $this->pdo->prepare(
-            "SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status IN ('pendente', 'executando')
-             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.company_id')) AS UNSIGNED) = :id"
-        );
-        $stmt->bindValue('id', $companyId, PDO::PARAM_INT);
-        $stmt->execute();
-
-        return (int) $stmt->fetchColumn() > 0;
     }
 
     public function pendingLeadJobs(): int

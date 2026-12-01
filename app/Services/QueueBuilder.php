@@ -22,10 +22,13 @@ final class QueueBuilder
 
     /**
      * @param array<string,mixed> $campaign linha de campaigns
+     * @param string|null $writer 'mcp', 'api' ou 'template'; null = o gerador de Configurações
      * @return int quantos leads entraram na fila agora
      */
-    public function build(array $campaign, string $date): int
+    public function build(array $campaign, string $date, ?string $writer = null): int
     {
+        // Modo assinatura: a tarefa agendada do Claude escreve pelo conector (plano B às 07:55).
+        $writer ??= $this->cards->value('ia', 'gerador') === 'api' ? 'api' : 'mcp';
         $id = (int) $campaign['id'];
         $room = (int) $campaign['leads_por_dia'] - $this->daily->addedOn($id, $date);
         if ($room <= 0) {
@@ -43,19 +46,27 @@ final class QueueBuilder
             }
             $companyId = (int) $company['id'];
             $this->daily->enqueue($companyId, $id, $date);
-            // Modo assinatura: a tarefa agendada do Claude escreve pelo conector (plano B às 07:55).
-            // Modo API: com chave, escrever vira job; sem chave, o modelo escreve na hora.
-            if ($this->cards->value('ia', 'gerador') === 'api' && $this->daily->latestStrategy($companyId) === null) {
-                if ($this->writer->apiAvailable()) {
-                    $this->jobs->push('ai.strategy', ['company_id' => $companyId], 0, 2);
-                } else {
-                    $this->writer->writeTemplate($companyId);
-                }
-            }
+            $this->requestMessage($companyId, $writer);
             $added++;
         }
 
         return $added;
+    }
+
+    /** Na API, escrever vira job; sem chave, o modelo escreve na hora. No modo 'mcp' nada é feito. */
+    public function requestMessage(int $companyId, string $writer): void
+    {
+        if ($writer === 'mcp' || $this->daily->latestStrategy($companyId) !== null) {
+            return;
+        }
+        if ($writer === 'api' && $this->writer->apiAvailable()) {
+            if (!$this->daily->hasMessageJob($companyId)) {
+                $this->jobs->push('ai.strategy', ['company_id' => $companyId], 0, 2);
+            }
+
+            return;
+        }
+        $this->writer->writeTemplate($companyId);
     }
 
     /**

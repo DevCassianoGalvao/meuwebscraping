@@ -19,6 +19,39 @@
         <p class="mt-2 text-xs text-warn" x-show="mensal > d.teto" x-text="'No ritmo das campanhas ativas, o mês custaria cerca de ' + usd(mensal) + ', acima do teto.'"></p>
     </section>
 
+    <template x-if="d.rodada">
+        <section class="card mt-4 !border-accent-light/50 p-4" aria-live="polite">
+            <div class="flex items-start justify-between gap-3">
+                <h2 class="flex items-center gap-2 font-semibold">
+                    <i x-icon="d.rodada.fase === 'concluida' ? 'check' : 'loader-circle'" :class="d.rodada.fase !== 'concluida' && 'animate-spin'"></i>
+                    <span x-text="tituloRodada()"></span>
+                </h2>
+                <button type="button" class="btn btn-quiet btn-icon" aria-label="Fechar acompanhamento" @click="fecharRodada()"><i x-icon="'x'"></i></button>
+            </div>
+            <ol class="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+                <li class="rounded-lg border border-line p-3"><span class="block text-xs text-muted">Empresas da campanha</span><b class="tabular-nums" x-text="d.rodada.empresas"></b></li>
+                <li class="rounded-lg border border-line p-3"><span class="block text-xs text-muted" x-text="'Com nota ' + d.rodada.nota_minima + ' ou mais'"></span><b class="tabular-nums" x-text="d.rodada.com_nota"></b></li>
+                <li class="rounded-lg border border-line p-3"><span class="block text-xs text-muted">Na fila de hoje</span><b class="tabular-nums" x-text="d.rodada.na_fila + ' de ' + d.rodada.limite_dia"></b></li>
+            </ol>
+            <ul class="mt-3 flex flex-wrap gap-1.5" x-show="d.rodada.buscas.length">
+                <template x-for="(b, i) in d.rodada.buscas" :key="i">
+                    <li class="badge" :class="b.status === 'pronto' ? 'badge-ok' : ['falhou', 'bloqueada'].includes(b.status) ? 'badge-off !text-danger' : 'badge-accent'"
+                        x-text="(b.bairro || 'cidade toda') + ': ' + situacao(b)"></li>
+                </template>
+            </ul>
+            <p class="mt-3 text-sm text-muted" x-show="d.rodada.fase !== 'concluida'" x-text="andamento()"></p>
+            <p class="mt-3 text-sm" x-show="d.rodada.fase === 'concluida'" x-text="resultado()"></p>
+            <p class="mt-2 text-sm text-danger" x-show="falha" x-text="falha"></p>
+            <template x-for="(e, i) in d.rodada.erros" :key="i">
+                <p class="mt-2 rounded-lg border border-warn/30 bg-warn/10 p-2 text-xs break-words"><b x-text="etapa(e.tipo)"></b>: <span x-text="e.erro"></span><span x-show="e.status === 'pendente'"> (vai tentar de novo)</span></p>
+            </template>
+            <div class="mt-3 flex flex-wrap gap-2" x-show="d.rodada.fase === 'concluida'">
+                <a class="btn btn-primary" href="<?= e(url('/')) ?>">Abrir a fila de hoje</a>
+                <button type="button" class="btn btn-ghost" @click="fecharRodada()">Fechar</button>
+            </div>
+        </section>
+    </template>
+
     <section class="mt-6" x-show="d.campanhas.length">
         <h2 class="section-title">Rodízio da semana</h2>
         <div class="grid grid-cols-5 gap-2">
@@ -81,7 +114,7 @@
                 </div>
 
                 <div class="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:flex">
-                    <button type="button" class="btn btn-ghost" :disabled="c.rodando || !c.plano.alvos.length || ocupado" @click="confirmar = { tipo: 'rodar', c }"><i x-icon="'refresh-cw'"></i> Rodar agora</button>
+                    <button type="button" class="btn btn-ghost" :disabled="ocupado" @click="abrirRodada(c)"><i x-icon="'refresh-cw'"></i> Rodar agora</button>
                     <button type="button" class="btn btn-ghost" :disabled="ocupado" @click="alternar(c)"><i x-icon="c.ativa ? 'pause' : 'play'"></i><span x-text="c.ativa ? 'Pausar' : 'Ativar'"></span></button>
                     <button type="button" class="btn btn-quiet" @click="editar(c)"><i x-icon="'pencil'"></i> Editar</button>
                     <button type="button" class="btn btn-quiet" @click="cidadeNova = ''; erros = {}; confirmar = { tipo: 'duplicar', c }"><i x-icon="'copy'"></i> Duplicar</button>
@@ -154,15 +187,30 @@
     <div x-show="confirmar" class="overlay" @click="confirmar = null"></div>
     <div x-show="confirmar" class="modal" role="dialog" aria-modal="true" aria-label="Confirmação">
         <template x-if="confirmar?.tipo === 'rodar'">
-            <div>
-                <h2 class="font-semibold">Rodar agora?</h2>
-                <p class="mt-2 text-sm text-muted"><span class="text-txt" x-text="confirmar.c.nome"></span> vai buscar até <span x-text="confirmar.c.plano.lugares"></span> lugares<span x-show="alvos(confirmar.c)" x-text="' em ' + alvos(confirmar.c)"></span>.</p>
-                <p class="mt-3 rounded-lg border border-line p-3 text-sm">Custo estimado <b class="tabular-nums" x-text="'≈ ' + usd(confirmar.c.plano.custo_usd)"></b>. Saldo até o teto: <b class="tabular-nums" x-text="usd(Math.max(0, d.teto - d.gasto - d.reservado))"></b>.</p>
+            <form @submit.prevent="rodar()">
+                <h2 class="font-semibold">Rodar agora</h2>
+                <p class="mt-2 text-sm text-muted"><span class="text-txt" x-text="confirmar.c.nome"></span>: coleta, avalia e monta a fila de hoje sem esperar o horário.</p>
+                <label class="mt-4 flex min-h-11 items-center justify-between gap-3 text-sm">Buscar lugares novos na Apify<input type="checkbox" class="switch" x-model="opcoes.coletar" :disabled="!podeColetar(confirmar.c)"></label>
+                <p class="text-xs text-muted" x-show="confirmar.c.rodando">Já há uma coleta em andamento; vou acompanhar essa.</p>
+                <p class="text-xs text-muted" x-show="!confirmar.c.rodando && !confirmar.c.plano.alvos.length">Todos os bairros já foram varridos; só monto a fila com o que existe.</p>
+                <div x-show="opcoes.coletar && podeColetar(confirmar.c)">
+                    <label class="label mt-2">Quantos lugares buscar<input type="number" min="1" max="200" class="input" x-model.number="opcoes.lugares"><span class="text-xs text-danger" x-text="erros.lugares"></span></label>
+                    <p class="mt-2 rounded-lg border border-line p-3 text-sm">Custo estimado <b class="tabular-nums" x-text="'≈ ' + usd3((opcoes.lugares || 0) * d.usd_por_lugar)"></b>. Saldo até o teto: <b class="tabular-nums" x-text="usd(Math.max(0, d.teto - d.gasto - d.reservado))"></b>.
+                        <span class="mt-1 block text-xs text-muted" x-show="opcoes.lugares < d.lugares_dia">Rodada menor que a do dia conta como teste: o bairro continua na lista.</span></p>
+                </div>
+                <label class="label mt-3">Quem escreve as mensagens
+                    <select class="input" x-model="opcoes.escritor">
+                        <option value="mcp">Claude (deixar sem mensagem para eu pedir no Claude)</option>
+                        <option value="api" :disabled="!d.tem_api" x-text="d.tem_api ? 'API do Claude (paga por uso)' : 'API do Claude (sem chave salva)'"></option>
+                        <option value="template">Modelo pronto do playbook (grátis)</option>
+                    </select>
+                    <span class="text-xs text-danger" x-text="erros.escritor"></span>
+                </label>
                 <div class="mt-5 flex justify-end gap-2">
                     <button type="button" class="btn btn-ghost" @click="confirmar = null">Cancelar</button>
-                    <button type="button" class="btn btn-primary" :disabled="ocupado" @click="rodar()">Rodar agora</button>
+                    <button type="submit" class="btn btn-primary" :disabled="ocupado">Rodar agora</button>
                 </div>
-            </div>
+            </form>
         </template>
         <template x-if="confirmar?.tipo === 'duplicar'">
             <form @submit.prevent="duplicar()">

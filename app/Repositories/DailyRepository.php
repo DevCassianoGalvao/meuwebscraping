@@ -203,12 +203,17 @@ final class DailyRepository
         }
     }
 
-    /** @return list<int> leads da fila ainda sem mensagem, colocados há pelo menos N minutos */
+    /**
+     * Leads da fila ainda sem mensagem, colocados há pelo menos N minutos, que o plano B pode
+     * atender (ficam de fora os que esperam o Claude).
+     *
+     * @return list<int>
+     */
     public function withoutMessage(string $today, int $minimumAgeMinutes): array
     {
         $stmt = $this->pdo->prepare(
             "SELECT q.company_id FROM daily_queue q
-             WHERE q.status = 'pendente' AND q.fila_data <= :hoje
+             WHERE q.status = 'pendente' AND q.fila_data <= :hoje AND q.sem_reserva = 0
                AND q.created_at <= NOW() - INTERVAL :minutos MINUTE
                AND NOT EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = q.company_id)"
         );
@@ -217,6 +222,38 @@ final class DailyRepository
         $stmt->execute();
 
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** @return list<int> leads da campanha na fila de hoje ainda sem mensagem */
+    public function withoutMessageIn(int $campaignId, string $today): array
+    {
+        return array_map('intval', array_column($this->all(
+            "SELECT q.company_id FROM daily_queue q
+             WHERE q.campaign_id = :c AND q.status = 'pendente' AND q.fila_data <= :hoje
+               AND NOT EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = q.company_id)
+             ORDER BY q.id",
+            ['c' => $campaignId, 'hoje' => $today],
+        ), 'company_id'));
+    }
+
+    public function waitForClaude(int $campaignId, string $today): void
+    {
+        $this->execute(
+            "UPDATE daily_queue SET sem_reserva = 1 WHERE campaign_id = :c AND status = 'pendente' AND fila_data <= :hoje",
+            ['c' => $campaignId, 'hoje' => $today],
+        );
+    }
+
+    public function hasMessageJob(int $companyId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status IN ('pendente', 'executando')
+             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.company_id')) AS UNSIGNED) = :id"
+        );
+        $stmt->bindValue('id', $companyId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     public function directMessagesOpenedToday(string $today): int

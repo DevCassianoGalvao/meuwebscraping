@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Cria o .env perguntando os dados do banco, testa a conexão e gera a APP_KEY.
 // Se o .env já existe, só confere a conexão (a APP_KEY nunca é trocada).
-use App\Services\Crypto;
+use App\Setup\EnvFile;
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -14,24 +14,9 @@ $base = dirname(__DIR__);
 require $base . '/vendor/autoload.php';
 $file = $base . '/.env';
 
-$connect = static function (array $v): ?string {
-    try {
-        new PDO(
-            "mysql:host={$v['DB_HOST']};port={$v['DB_PORT']};dbname={$v['DB_DATABASE']};charset=utf8mb4",
-            $v['DB_USERNAME'],
-            $v['DB_PASSWORD'],
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5],
-        );
-
-        return null;
-    } catch (PDOException $e) {
-        return $e->getMessage();
-    }
-};
-
 if (is_file($file)) {
     $values = Dotenv\Dotenv::createArrayBacked($base)->load() + ['DB_HOST' => 'localhost', 'DB_PORT' => '3306', 'DB_PASSWORD' => ''];
-    $error = $connect($values);
+    $error = EnvFile::connectionError($values);
     if ($error !== null || empty($values['APP_KEY'])) {
         fwrite(STDERR, 'O .env existe, mas ' . ($error !== null ? "a conexão falhou: {$error}" : 'está sem APP_KEY (rode bin/gerar-app-key.php).') . "\n");
         fwrite(STDERR, "Corrija o arquivo .env e rode de novo.\n");
@@ -70,7 +55,7 @@ for ($attempt = 1; ; $attempt++) {
         'DB_USERNAME' => trim($ask('Usuário do banco')),
         'DB_PASSWORD' => $ask('Senha do banco (não aparece na tela)', '', true),
     ];
-    $error = $connect($values);
+    $error = EnvFile::connectionError($values);
     if ($error === null) {
         break;
     }
@@ -80,25 +65,10 @@ for ($attempt = 1; ; $attempt++) {
     }
 }
 
-// Aspas duplas com escape: a senha pode ter qualquer caractere.
-$quote = static fn (string $v) => '"' . addcslashes($v, "\\\"$") . '"';
-$content = "# Só banco e APP_KEY. As chaves de API ficam em Configurações, cifradas.\n";
-foreach ($values as $name => $value) {
-    $content .= "{$name}={$quote($value)}\n";
-}
-$content .= 'APP_KEY=' . Crypto::generateAppKey() . "\nAPP_ENV=production\n";
-
-umask(0077);
-if (file_put_contents($file, $content) === false) {
-    fwrite(STDERR, "Não consegui gravar o .env.\n");
-    exit(1);
-}
-chmod($file, 0600);
-
-$saved = Dotenv\Dotenv::createArrayBacked($base)->load();
-if (($saved['DB_PASSWORD'] ?? null) !== $values['DB_PASSWORD']) {
-    fwrite(STDERR, "A senha tem caracteres que o .env não reproduziu. Troque a senha do banco por letras e números.\n");
-    unlink($file);
+try {
+    EnvFile::write($base, $values);
+} catch (RuntimeException $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
     exit(1);
 }
 echo ".env criado, com APP_KEY nova.\n";

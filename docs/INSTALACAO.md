@@ -44,20 +44,22 @@ cPanel → **Bancos de Dados MySQL**:
 2. Crie um usuário com senha forte (use o gerador) e anote a senha.
 3. **Adicionar usuário ao banco** → marque **Todos os privilégios**.
 
-## 5. Instalar
+## 5. Instalar pelo navegador
 
-cPanel → **Terminal**:
+Abra o endereço do sistema. Na primeira vez ele leva à página **Instalação**:
 
-```sh
-cd ~/meuwebscraping
-sh bin/instalar.sh
-```
+1. No **Gerenciador de Arquivos**, abra o arquivo `storage/install.key` (o caminho completo aparece na tela) e cole o conteúdo no campo **Código**.
+2. Preencha nome, usuário e senha do banco.
+3. Escolha o e-mail e a senha (12 caracteres ou mais) com que vai entrar.
+4. Clique **Instalar**.
 
-O script instala as dependências, pergunta os dados do banco, cria o `.env`, cria as tabelas, cria o seu usuário e imprime os dois comandos do cron.
+Não precisa de Terminal nem de Composer. Depois que existe um usuário, a página de instalação passa a responder 404.
+
+Com Terminal, a alternativa é `sh bin/instalar.sh`.
 
 ## 6. Cron
 
-cPanel → **Cron Jobs**. Cole os dois comandos que o instalador mostrou:
+cPanel → **Cron Jobs**. A tela final da instalação mostra os dois comandos prontos para copiar:
 
 | Frequência | Script |
 |---|---|
@@ -85,8 +87,7 @@ O subcaminho usa o certificado do próprio domínio. Se o site ainda abre sem ca
 
 ## Atualizar
 
-1. cPanel → Git Version Control → **Manage** → aba **Pull or Deploy** → **Update from Remote**.
-2. Terminal: `cd ~/meuwebscraping && sh bin/atualizar.sh`
+cPanel → Git Version Control → **Manage** → aba **Pull or Deploy** → **Update from Remote**. O cron aplica sozinho, em até 5 minutos, dependências e tabelas novas.
 
 ## Cópias de segurança
 

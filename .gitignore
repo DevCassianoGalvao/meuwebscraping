@@ -9,6 +9,7 @@
 !/storage/sessions/.gitkeep
 /storage/locks/*
 !/storage/locks/.gitkeep
+/storage/install.key
 
 .DS_Store
 Thumbs.db

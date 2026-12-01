@@ -13,7 +13,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 /** @var App\Core\Container $container */
-$container = require dirname(__DIR__) . '/app/bootstrap.php';
+$container = require __DIR__ . '/preparar.php';
 
 $lock = Lock::acquire(BASE_PATH . '/storage/locks', 'worker');
 if ($lock === null) {

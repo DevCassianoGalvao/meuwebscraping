@@ -77,7 +77,7 @@ Abra `prototype/index.html` no navegador (não precisa de servidor). Os dados s�
 
 ## Hospedagem
 
-Passo a passo para cPanel em [docs/INSTALACAO.md](docs/INSTALACAO.md). Resumo para outros ambientes:
+Passo a passo para cPanel em [docs/INSTALACAO.md](docs/INSTALACAO.md): a instalação é feita pelo navegador (`instalar.php`), usando as dependências de `dist/vendor.zip`. Sempre que o `composer.lock` mudar, rode `docker compose exec app sh bin/empacotar.sh`. Resumo para outros ambientes:
 
 1. Aponte a raiz do domínio para `public/`. Se o painel não deixar, suba o projeto na raiz do site: o `.htaccess` da raiz reescreve tudo para `public/` e nada fora dela é servido.
 2. `composer install --no-dev --optimize-autoloader`

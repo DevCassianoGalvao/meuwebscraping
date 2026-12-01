@@ -81,5 +81,6 @@
 
   .overlay { @apply fixed inset-0 z-40 bg-black/70 backdrop-blur-sm; }
   .drawer { @apply fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface sm:max-w-xl; }
-  .modal { @apply fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[90dvh] max-w-md -translate-y-1/2 overflow-y-auto rounded-xl border border-line-strong bg-raised p-5; }
+  /* Centralizado por margens, sem translate: em alguns navegadores o translate jogava a janela para fora da tela. */
+  .modal { @apply fixed inset-4 z-50 m-auto h-fit max-h-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line-strong bg-raised p-5; }
 }

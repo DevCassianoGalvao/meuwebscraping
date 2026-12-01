@@ -66,9 +66,11 @@ for ($deadline = time() + 900; time() < $deadline; sleep(5)) {
     // Se o job de início ainda está em espera por erro, mostra o motivo.
     if ($last === 'pendente') {
         $stmt = $container->get(PDO::class)->prepare(
-            "SELECT ultimo_erro FROM jobs WHERE tipo = 'apify.start' AND JSON_EXTRACT(payload_json, '$.search_id') = :id"
+            "SELECT ultimo_erro FROM jobs WHERE tipo = 'apify.start'
+             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.search_id')) AS UNSIGNED) = :id"
         );
-        $stmt->execute(['id' => $id]);
+        $stmt->bindValue('id', $id, PDO::PARAM_INT);
+        $stmt->execute();
         $error = $stmt->fetchColumn();
         if ($error) {
             fwrite(STDERR, "Erro: {$error}\n");

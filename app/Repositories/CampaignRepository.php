@@ -118,6 +118,18 @@ final class CampaignRepository
         )->fetchColumn();
     }
 
+    public function hasMessageJob(int $companyId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy' AND status IN ('pendente', 'executando')
+             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.company_id')) AS UNSIGNED) = :id"
+        );
+        $stmt->bindValue('id', $companyId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
     public function pendingLeadJobs(): int
     {
         return (int) $this->pdo->query(

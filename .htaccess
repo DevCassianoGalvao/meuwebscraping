@@ -1,6 +1,7 @@
 # Plano B: projeto inteiro dentro da pasta pública (raiz ou subpasta).
 # Tudo é reescrito para public/, então .env, vendor/, app/ e storage/ nunca são servidos.
-<FilesMatch "^\.">
+# /.well-known/ fica de fora: o conector MCP publica ali a descoberta do login.
+<FilesMatch "^\.(?!well-known)">
     Require all denied
 </FilesMatch>
 

@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Ai\AiException;
 use App\Ai\ClaudeApiProvider;
 use App\Ai\ClaudeClient;
+use App\Ai\StrategyValidator;
 use App\Ai\TemplateProvider;
 use App\Repositories\CompanyRepository;
 use App\Repositories\DailyRepository;
@@ -110,6 +111,40 @@ final class StrategyWriter
         $this->daily->setDirectMessage((int) $strategy['id'], $dm);
 
         return $dm;
+    }
+
+    /**
+     * Rascunho escrito pelo Claude via conector MCP, com a mesma conferência da API.
+     *
+     * @param array<string,mixed> $data
+     * @return float confiança depois da conferência
+     * @throws AiException|ValidationException
+     */
+    public function saveExternal(int $companyId, array $data): float
+    {
+        $lead = $this->lead($companyId) ?? throw new ValidationException(['id' => 'Lead não encontrado.']);
+        if ($this->daily->isSuppressed($companyId)) {
+            throw new ValidationException(['id' => 'Este lead está na lista de supressão: não escreva para ele.']);
+        }
+        $strategy = StrategyValidator::validate($data, $lead);
+        $this->save($lead, $strategy, 'mcp');
+
+        return $strategy['confianca'];
+    }
+
+    /** @throws ValidationException */
+    public function saveDirectMessage(int $companyId, string $text): void
+    {
+        $lead = $this->lead($companyId) ?? throw new ValidationException(['id' => 'Lead não encontrado.']);
+        if (empty($lead['empresa']['instagram'])) {
+            throw new ValidationException(['id' => 'Este lead não tem Instagram.']);
+        }
+        $text = trim($text);
+        if ($text === '' || mb_strlen($text) > 400 || preg_match('#https?://|www\.|R\$|US\$#i', $text)) {
+            throw new ValidationException(['texto' => 'A DM precisa ter até 400 caracteres, sem link e sem preço.']);
+        }
+        $this->writeTemplate($companyId);
+        $this->daily->setDirectMessage((int) $this->daily->latestStrategy($companyId)['id'], $text);
     }
 
     /** Volta a uma versão anterior, copiando-a como a mais nova. */

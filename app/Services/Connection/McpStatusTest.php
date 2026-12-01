@@ -18,12 +18,11 @@ final class McpStatusTest implements ConnectionTest
 
     public function test(string $userEmail): TestResult
     {
-        if ($this->tokens->active() === null) {
-            return TestResult::fail('Gere um token primeiro.');
-        }
         $last = $this->audit->latest('mcp', 1)[0] ?? null;
         if ($last === null) {
-            return TestResult::fail('Nenhuma chamada recebida ainda. O servidor MCP entra na Fase 3.');
+            return !$this->tokens->connected()
+                ? TestResult::fail('Nenhuma conexão ainda. Adicione o conector no Claude ou gere um token.')
+                : TestResult::ok('Conexão pronta. Nenhuma chamada de escrita recebida ainda.');
         }
 
         return TestResult::ok(sprintf(

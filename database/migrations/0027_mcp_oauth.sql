@@ -1,0 +1,31 @@
+-- Conector MCP: tokens de OAuth ao lado do token fixo, clientes registrados, códigos e limite de chamadas.
+ALTER TABLE mcp_tokens
+    ADD COLUMN tipo VARCHAR(10) NOT NULL DEFAULT 'fixo',
+    ADD COLUMN client_id VARCHAR(64) NULL,
+    ADD COLUMN expira_em DATETIME NULL;
+
+CREATE TABLE oauth_clients (
+    client_id VARCHAR(64) NOT NULL PRIMARY KEY,
+    nome VARCHAR(120) NOT NULL,
+    redirect_uris JSON NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE oauth_codes (
+    code_hash CHAR(64) NOT NULL PRIMARY KEY,
+    client_id VARCHAR(64) NOT NULL,
+    redirect_uri VARCHAR(500) NOT NULL,
+    code_challenge VARCHAR(128) NOT NULL,
+    expira_em DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mcp_calls (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    ferramenta VARCHAR(80) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY ix_mcp_calls_data (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

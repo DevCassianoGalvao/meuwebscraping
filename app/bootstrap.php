@@ -11,11 +11,16 @@ use App\Core\Auth;
 use App\Core\Container;
 use App\Core\Database;
 use App\Core\Env;
+use App\Mcp\LeadView;
+use App\Mcp\McpEndpoint;
+use App\Mcp\McpRepository;
+use App\Mcp\OAuth;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CampaignRepository;
 use App\Repositories\CollectionRepository;
 use App\Repositories\CompanyRepository;
 use App\Repositories\DailyRepository;
+use App\Repositories\EmailRepository;
 use App\Repositories\LoginAttemptRepository;
 use App\Repositories\McpTokenRepository;
 use App\Repositories\PdoAuditLogRepository;
@@ -24,6 +29,7 @@ use App\Repositories\PdoSettingsRepository;
 use App\Repositories\PdoSuppressionRepository;
 use App\Repositories\PdoUsageLedger;
 use App\Repositories\PlaybookRepository;
+use App\Repositories\ReportRepository;
 use App\Repositories\SettingsRepository;
 use App\Repositories\SuppressionRepository;
 use App\Repositories\UserRepository;
@@ -40,6 +46,7 @@ use App\Services\Connection\SmtpConnectionTest;
 use App\Services\Crypto;
 use App\Services\DailyRoutine;
 use App\Services\Diagnosis;
+use App\Services\EmailQueue;
 use App\Services\Jobs\ApifyImportJob;
 use App\Services\Jobs\ApifyPollJob;
 use App\Services\Jobs\ApifyStartJob;
@@ -216,7 +223,7 @@ $c->set(StrategyWriter::class, static fn (Container $c) => new StrategyWriter(
     $c->get(ClaudeClient::class), $c->get(ClaudeApiProvider::class), $c->get(TemplateProvider::class),
 ));
 $c->set(QueueBuilder::class, static fn (Container $c) => new QueueBuilder(
-    $c->get(DailyRepository::class), $c->get(StrategyWriter::class), $c->get(JobQueue::class),
+    $c->get(DailyRepository::class), $c->get(StrategyWriter::class), $c->get(JobQueue::class), $c->get(SettingsCards::class),
 ));
 $c->set(LeadActions::class, static fn (Container $c) => new LeadActions(
     $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(Suppression::class), $c->get(AuditLogRepository::class),
@@ -228,7 +235,21 @@ $c->set(CampaignRunner::class, static fn (Container $c) => new CampaignRunner(
 $c->set(DailyRoutine::class, static fn (Container $c) => new DailyRoutine(
     $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),
     $c->get(DailyRepository::class), $c->get(Settings::class), $c->get(SettingsCards::class),
-    $c->get(MailTransport::class), $c->get(AuditLogRepository::class), $c->get(StrategyWriter::class),
+    $c->get(MailTransport::class), $c->get(AuditLogRepository::class), $c->get(StrategyWriter::class), $c->get(JobQueue::class),
 ));
+
+// E-mail, relatórios e conector MCP.
+$c->set(EmailRepository::class, static fn (Container $c) => new EmailRepository($c->get(PDO::class)));
+$c->set(ReportRepository::class, static fn (Container $c) => new ReportRepository($c->get(PDO::class)));
+$c->set(EmailQueue::class, static fn (Container $c) => new EmailQueue(
+    $c->get(EmailRepository::class), $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(AuditLogRepository::class),
+));
+$c->set(McpRepository::class, static fn (Container $c) => new McpRepository($c->get(PDO::class)));
+$c->set(OAuth::class, static fn (Container $c) => new OAuth($c->get(McpRepository::class), $c->get(AuditLogRepository::class)));
+$c->set(LeadView::class, static fn (Container $c) => new LeadView(
+    $c->get(DailyRepository::class), $c->get(CompanyRepository::class), $c->get(CampaignRepository::class),
+    $c->get(CampaignRunner::class), $c->get(ReportRepository::class), $c->get(SettingsCards::class),
+));
+$c->set(McpEndpoint::class, static fn (Container $c) => new McpEndpoint($c, require BASE_PATH . '/config/mcp_tools.php'));
 
 return $c;

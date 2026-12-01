@@ -22,10 +22,21 @@ final class McpTokens
         return $this->tokens->active();
     }
 
+    public function oauthConnections(): int
+    {
+        return $this->tokens->oauthConnections();
+    }
+
+    /** Há como o Claude entrar: token fixo ativo ou login autorizado. */
+    public function connected(): bool
+    {
+        return $this->tokens->active() !== null || $this->tokens->oauthConnections() > 0;
+    }
+
     public function generate(): string
     {
         $token = 'mws_' . bin2hex(random_bytes(24));
-        $this->tokens->revokeAll();
+        $this->tokens->revokeAll(true);
         $this->tokens->insert('Conector Claude', hash('sha256', $token), substr($token, -4));
         $this->audit->add('painel', 'mcp.gerar_token', [], 'ok');
 
@@ -34,6 +45,7 @@ final class McpTokens
 
     public function revoke(): void
     {
+        // Revogar derruba tudo: o token fixo e as conexões feitas por login.
         if ($this->tokens->revokeAll() > 0) {
             $this->audit->add('painel', 'mcp.revogar_token', [], 'ok');
         }

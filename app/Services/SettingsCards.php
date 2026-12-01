@@ -203,8 +203,8 @@ final class SettingsCards
             $filled[$field['nome']] = ($field['tipo'] === 'segredo' ? $field['mascara'] : $field['valor']) ?: null;
         }
         $missing = array_filter($card['obrigatorios'], static fn ($name) => $filled[$name] === null);
-        if ($id === 'mcp' && $this->tokens->active() === null) {
-            return ['vazio', 'Nenhum token ativo'];
+        if ($id === 'mcp' && !$this->tokens->connected()) {
+            return ['vazio', 'Nenhuma conexão ainda'];
         }
         if ($missing !== []) {
             return ['vazio', $card['descricao']];

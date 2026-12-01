@@ -117,14 +117,14 @@
           } catch (e) { window.toast(e.message); }
         },
         async revogar() {
-          if (!confirm('Revogar o token? O conector para de funcionar.')) return;
+          if (!confirm('Revogar todos os acessos (token e login)? O conector para de funcionar até você conectar de novo.')) return;
           try {
             const data = await window.api('/configuracoes/mcp/revogar', {});
             this.tokenNovo = '';
             this.mcp = data.mcp;
             delete this.resultados.mcp;
             this.atualizar(data.cartoes);
-            window.toast('Token revogado.');
+            window.toast('Acessos revogados.');
           } catch (e) { window.toast(e.message); }
         },
 

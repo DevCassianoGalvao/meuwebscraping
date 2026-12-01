@@ -156,6 +156,8 @@ final class SettingsController extends Controller
         return [
             'url' => $scheme . '://' . $request->host() . $request->basePath . '/mcp',
             'token' => $this->container->get(McpTokens::class)->active(),
+            'conexoes' => $this->container->get(McpTokens::class)->oauthConnections(),
+            'tarefa' => (string) file_get_contents(BASE_PATH . '/config/tarefa_agendada.txt'),
             'chamadas' => $this->container->get(AuditLogRepository::class)->latest('mcp', 5),
         ];
     }

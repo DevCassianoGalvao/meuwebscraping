@@ -162,10 +162,11 @@ final class ConnectionTestsTest extends SettingsTestCase
     public function test_mcp_mostra_ultima_chamada(): void
     {
         $test = new McpStatusTest($this->tokens, $this->audit);
-        self::assertSame('Gere um token primeiro.', $test->test('a@b.c')->message);
+        self::assertStringContainsString('Nenhuma conexão', $test->test('a@b.c')->message);
 
         $this->tokens->generate();
-        self::assertFalse($test->test('a@b.c')->ok);
+        // Com conexão pronta, o teste passa mesmo antes da primeira chamada.
+        self::assertTrue($test->test('a@b.c')->ok);
 
         $this->audit->add('mcp', 'salvar_mensagens', [], 'ok');
         self::assertStringContainsString('salvar_mensagens', $test->test('a@b.c')->message);

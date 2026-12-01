@@ -7,6 +7,9 @@ Options -Indexes
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Descoberta do OAuth (não existe como arquivo).
+    RewriteRule ^\.well-known/(oauth-|openid-) index.php [QSA,L]
+
     # URL do conector MCP sem a extensão.
     RewriteRule ^mcp/?$ mcp.php [L]
 

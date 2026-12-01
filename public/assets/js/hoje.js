@@ -56,6 +56,7 @@ document.addEventListener('alpine:init', () => {
     autor(e) {
       if (e.provider === 'template') return 'modelo do playbook';
       if (e.provider === 'api') return 'API do Claude' + (e.modelo ? ' (' + e.modelo.replace('claude-', '') + ')' : '');
+      if (e.provider === 'mcp') return 'Claude da sua assinatura';
       return e.provider;
     },
     corFaixa(f) { return f === 'A' ? 'badge-ok' : f === 'B' ? 'badge-warn' : 'badge-off'; },
@@ -66,7 +67,7 @@ document.addEventListener('alpine:init', () => {
     wa(numero, texto) { return 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : ''); },
     naFila(id) { return this.d.leads.find((l) => l.id === id) || null; },
     descrever(h) {
-      const nomes = { dm_aberta: 'DM copiada e perfil aberto', whatsapp_aberto: 'WhatsApp aberto', enviei: 'Mensagem enviada por WhatsApp', descartado: 'Descartado', desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar' };
+      const nomes = { nota: 'Anotação', email_aprovado: 'E-mail aprovado', email_cancelado: 'E-mail retirado da fila', dm_aberta: 'DM copiada e perfil aberto', whatsapp_aberto: 'WhatsApp aberto', enviei: 'Mensagem enviada por WhatsApp', descartado: 'Descartado', desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar' };
       if (h.tipo === 'etapa_alterada') {
         const n = Object.fromEntries(ETAPAS);
         return 'Etapa: ' + (n[h.dados.de] || h.dados.de) + ' → ' + (n[h.dados.para] || h.dados.para);

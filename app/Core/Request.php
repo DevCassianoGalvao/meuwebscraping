@@ -71,6 +71,12 @@ final class Request
     }
 
     /** @return array<string,mixed> */
+    public function queryAll(): array
+    {
+        return $this->query;
+    }
+
+    /** @return array<string,mixed> */
     public function all(): array
     {
         return $this->body;

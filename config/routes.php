@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\CampaignController;
+use App\Controllers\OAuthController;
 use App\Controllers\OnboardingController;
 use App\Controllers\PageController;
 use App\Controllers\SettingsController;
@@ -17,6 +18,24 @@ return static function (Router $r): void {
     $r->get('/login', [AuthController::class, 'showLogin'], $guest);
     $r->post('/login', [AuthController::class, 'login'], $guest);
     $r->post('/logout', [AuthController::class, 'logout'], $auth);
+
+    // Conector MCP: descoberta e OAuth (chamados pelo Claude, sem sessão nem CSRF).
+    $open = ['csrf' => false];
+    foreach (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'] as $path) {
+        $r->get($path, [OAuthController::class, 'resourceMetadata']);
+        $r->add('OPTIONS', $path, [OAuthController::class, 'preflight']);
+    }
+    foreach (['/.well-known/oauth-authorization-server', '/.well-known/openid-configuration'] as $path) {
+        $r->get($path, [OAuthController::class, 'serverMetadata']);
+        $r->add('OPTIONS', $path, [OAuthController::class, 'preflight']);
+    }
+    $r->get('/oauth/jwks', [OAuthController::class, 'jwks']);
+    $r->post('/oauth/register', [OAuthController::class, 'register'], $open);
+    $r->add('OPTIONS', '/oauth/register', [OAuthController::class, 'preflight']);
+    $r->post('/oauth/token', [OAuthController::class, 'token'], $open);
+    $r->add('OPTIONS', '/oauth/token', [OAuthController::class, 'preflight']);
+    $r->get('/oauth/authorize', [OAuthController::class, 'authorize']);
+    $r->post('/oauth/authorize', [OAuthController::class, 'decide'], $auth);
 
     $r->get('/', [TodayController::class, 'index'], $auth);
     $r->get('/hoje/estado', [TodayController::class, 'refresh'], $auth);

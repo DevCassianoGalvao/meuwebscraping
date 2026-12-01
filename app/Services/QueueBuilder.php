@@ -16,6 +16,7 @@ final class QueueBuilder
         private readonly DailyRepository $daily,
         private readonly StrategyWriter $writer,
         private readonly JobQueue $jobs,
+        private readonly SettingsCards $cards,
     ) {
     }
 
@@ -42,9 +43,9 @@ final class QueueBuilder
             }
             $companyId = (int) $company['id'];
             $this->daily->enqueue($companyId, $id, $date);
-            // Com chave da API, escrever vira job; sem chave, o modelo escreve na hora.
-            // O conector MCP (Fase 3) ainda não existe, então a API vale para os dois geradores.
-            if ($this->daily->latestStrategy($companyId) === null) {
+            // Modo assinatura: a tarefa agendada do Claude escreve pelo conector (plano B às 07:55).
+            // Modo API: com chave, escrever vira job; sem chave, o modelo escreve na hora.
+            if ($this->cards->value('ia', 'gerador') === 'api' && $this->daily->latestStrategy($companyId) === null) {
                 if ($this->writer->apiAvailable()) {
                     $this->jobs->push('ai.strategy', ['company_id' => $companyId], 0, 2);
                 } else {

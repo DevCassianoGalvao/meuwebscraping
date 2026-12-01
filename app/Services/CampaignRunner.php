@@ -27,6 +27,19 @@ final class CampaignRunner
     }
 
     /**
+     * Fontes ligadas na campanha. O padrão é Google Maps com Instagram e PageSpeed.
+     *
+     * @param array<string,mixed> $campaign
+     * @return list<string>
+     */
+    public static function sources(array $campaign): array
+    {
+        $sources = json_decode((string) ($campaign['fontes_json'] ?? ''), true);
+
+        return is_array($sources) && $sources !== [] ? array_values($sources) : ['maps', 'instagram', 'pagespeed'];
+    }
+
+    /**
      * O que a próxima rodada faria, sem gastar nada.
      *
      * @param array<string,mixed> $campaign

@@ -129,6 +129,20 @@ final class LeadActions
         }
     }
 
+    /** Acrescenta uma anotação datada, sem apagar as anteriores. */
+    public function addNote(int $id, string $text): void
+    {
+        $this->require($id);
+        $text = trim($text);
+        if ($text === '' || mb_strlen($text) > 2000) {
+            throw new ValidationException(['texto' => 'A anotação precisa ter de 1 a 2.000 caracteres.']);
+        }
+        $current = $this->daily->pipeline($id);
+        $notes = trim(($current['notas'] ?? '') . "\n" . date('d/m H:i') . ' · ' . $text);
+        $this->daily->setPipeline($id, $current['etapa'] ?? 'novo', $current['proxima_acao_em'] ?? null, mb_substr($notes, -5000));
+        $this->daily->event($id, 'nota');
+    }
+
     /** "Não contatar": e-mail, telefones e domínio entram na supressão para sempre. */
     public function doNotContact(int $id): void
     {

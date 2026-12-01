@@ -12,6 +12,8 @@
         "ext-pdo_mysql": "*",
         "ext-sodium": "*",
         "guzzlehttp/guzzle": "^7.9",
+        "guzzlehttp/psr7": "^2.7",
+        "mcp/sdk": "0.10.0",
         "phpmailer/phpmailer": "^6.9",
         "vlucas/phpdotenv": "^5.6"
     },
@@ -36,7 +38,10 @@
             "php": "8.2.0"
         },
         "optimize-autoloader": true,
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
     },
     "scripts": {
         "test": "phpunit",

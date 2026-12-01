@@ -22,7 +22,7 @@ final class InMemoryMcpTokens implements McpTokenRepository
         return null;
     }
 
-    public function revokeAll(): int
+    public function revokeAll(bool $onlyFixed = false): int
     {
         $count = 0;
         foreach ($this->rows as &$row) {
@@ -33,6 +33,13 @@ final class InMemoryMcpTokens implements McpTokenRepository
         }
 
         return $count;
+    }
+
+    public int $oauth = 0;
+
+    public function oauthConnections(): int
+    {
+        return $this->oauth;
     }
 
     public function insert(string $name, string $hash, string $last4): void

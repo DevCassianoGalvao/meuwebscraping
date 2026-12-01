@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CampaignRepository;
 use App\Repositories\DailyRepository;
+use App\Services\Jobs\JobQueue;
 use App\Services\Mail\MailTransport;
 use DateTimeImmutable;
 use RuntimeException;
@@ -37,6 +38,7 @@ final class DailyRoutine
         private readonly MailTransport $mail,
         private readonly AuditLogRepository $audit,
         private readonly StrategyWriter $writer,
+        private readonly JobQueue $jobs,
     ) {
     }
 
@@ -86,13 +88,7 @@ final class DailyRoutine
 
         $late = $time >= self::GIVE_UP_WAITING_AT;
         if ($time >= self::FALLBACK_AT) {
-            $missing = $this->daily->withoutMessage($today, $late ? 0 : self::FALLBACK_AGE_MINUTES);
-            foreach ($missing as $companyId) {
-                $this->writer->writeTemplate($companyId);
-            }
-            if ($missing !== []) {
-                $done[] = 'plano B: ' . count($missing) . ' mensagem(ns) pelo modelo do playbook';
-            }
+            $done = [...$done, ...$this->fallback($today, $late)];
         }
         // O aviso espera as mensagens, mas não passa das 08:30.
         $unwritten = $this->daily->withoutMessage($today, 0) !== [];
@@ -103,6 +99,37 @@ final class DailyRoutine
         }
 
         return $done;
+    }
+
+    /**
+     * Plano B para quem ficou sem mensagem. No modo assinatura, tenta a API antes do modelo
+     * (se houver chave); às 08:30, o modelo do playbook cobre o que faltar.
+     *
+     * @return list<string>
+     */
+    private function fallback(string $today, bool $late): array
+    {
+        $missing = $this->daily->withoutMessage($today, $late ? 0 : self::FALLBACK_AGE_MINUTES);
+        if ($missing === []) {
+            return [];
+        }
+        $viaApi = !$late && $this->cards->value('ia', 'gerador') === 'mcp' && $this->writer->apiAvailable();
+        $queued = 0;
+        $template = 0;
+        foreach ($missing as $companyId) {
+            if (!$viaApi) {
+                $this->writer->writeTemplate($companyId);
+                $template++;
+            } elseif (!$this->campaigns->hasMessageJob($companyId)) {
+                $this->jobs->push('ai.strategy', ['company_id' => $companyId], 0, 2);
+                $queued++;
+            }
+        }
+
+        return array_values(array_filter([
+            $queued > 0 ? "plano B: {$queued} lead(s) enviados para a API" : null,
+            $template > 0 ? "plano B: {$template} mensagem(ns) pelo modelo do playbook" : null,
+        ]));
     }
 
     /** @param array<string,mixed> $campaign */
@@ -136,6 +163,7 @@ final class DailyRoutine
         $ready = count($queue);
         $by = array_count_values(array_filter(array_column($queue, 'provider')));
         $writers = array_filter([
+            isset($by['mcp']) ? "{$by['mcp']} pelo Claude da sua assinatura" : null,
             isset($by['api']) ? "{$by['api']} pela API do Claude" : null,
             isset($by['template']) ? "{$by['template']} pelo modelo do playbook" : null,
         ]);

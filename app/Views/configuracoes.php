@@ -53,12 +53,22 @@
                                     <button type="button" class="btn btn-ghost btn-icon" aria-label="Copiar URL" @click="copiar(mcp.url)"><i x-icon="'copy'"></i></button>
                                 </div>
                             </div>
-                            <div class="label">Token
+                            <div class="rounded-lg border border-line p-3 text-sm">
+                                <p class="font-medium">Como conectar no Claude</p>
+                                <ol class="mt-1 list-decimal space-y-1 pl-5 text-muted">
+                                    <li>No claude.ai: <b class="text-txt">Personalizar → Conectores → Adicionar conector personalizado</b>.</li>
+                                    <li>Nome <b class="text-txt">Meu Web Scraping</b> e a URL acima.</li>
+                                    <li>Entre com o login do sistema e clique <b class="text-txt">Permitir</b>.</li>
+                                </ol>
+                                <p class="mt-2 text-muted">Se a sua conta mostrar "Cabeçalhos da requisição", você pode usar o token abaixo: nome <code>Authorization</code>, valor <code>Bearer seu-token</code>.</p>
+                                <p class="mt-2" x-show="mcp.conexoes > 0"><span class="badge badge-ok" x-text="mcp.conexoes + ' conexão(ões) por login ativa(s)'"></span></p>
+                            </div>
+                            <div class="label">Token fixo (opcional)
                                 <div class="flex flex-wrap gap-2">
                                     <output class="input flex min-w-0 flex-1 basis-40 items-center overflow-x-auto font-mono text-xs whitespace-nowrap" x-text="tokenNovo || (mcp.token ? '••••••••' + mcp.token.ultimos4 : 'nenhum token ativo')"></output>
                                     <button type="button" class="btn btn-ghost" x-show="tokenNovo" @click="copiar(tokenNovo)"><i x-icon="'copy'"></i> Copiar</button>
                                     <button type="button" class="btn btn-ghost" @click="gerarToken()" x-text="mcp.token ? 'Gerar novo' : 'Gerar token'"></button>
-                                    <button type="button" class="btn btn-danger" x-show="mcp.token" @click="revogar()">Revogar</button>
+                                    <button type="button" class="btn btn-danger" x-show="mcp.token || mcp.conexoes > 0" @click="revogar()">Revogar acessos</button>
                                 </div>
                                 <p x-show="tokenNovo" class="text-xs text-warn">Copie agora: o token completo aparece só uma vez.</p>
                             </div>
@@ -73,9 +83,15 @@
                                     </template>
                                 </div>
                             </fieldset>
+                            <div class="label">
+                                <h3 class="section-title !mb-0">Tarefa agendada das mensagens</h3>
+                                <p>No claude.ai, crie uma tarefa agendada com o modelo <b class="text-txt">Claude Haiku</b>, só com este conector, em dias úteis às <b class="text-txt">07:37</b>. Cole este texto:</p>
+                                <textarea class="input min-h-48 font-mono !text-xs" readonly aria-label="Texto da tarefa agendada" x-text="mcp.tarefa"></textarea>
+                                <div class="flex justify-end"><button type="button" class="btn btn-ghost" @click="copiar(mcp.tarefa)"><i x-icon="'copy'"></i> Copiar texto</button></div>
+                            </div>
                             <div>
                                 <h3 class="section-title">Últimas chamadas</h3>
-                                <p class="text-[13px] text-muted" x-show="!mcp.chamadas.length">Nenhuma ainda. O servidor MCP entra na Fase 3.</p>
+                                <p class="text-[13px] text-muted" x-show="!mcp.chamadas.length">Nenhuma chamada de escrita ainda.</p>
                                 <ul class="space-y-1.5 text-[13px]">
                                     <template x-for="(h, i) in mcp.chamadas" :key="i">
                                         <li class="flex justify-between gap-3"><span class="font-mono" x-text="h.ferramenta"></span><span class="text-muted" x-text="h.created_at.slice(0, 16)"></span></li>

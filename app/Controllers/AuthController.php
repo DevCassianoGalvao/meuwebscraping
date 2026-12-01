@@ -38,7 +38,11 @@ final class AuthController extends Controller
             return $this->form($email, 'E-mail ou senha incorretos.', 422);
         }
 
-        return $this->redirect('/');
+        // Veio de um pedido de autorização do conector: volta para ele. Só caminho interno conhecido.
+        $return = $_SESSION[OAuthController::RETURN_KEY] ?? '';
+        unset($_SESSION[OAuthController::RETURN_KEY]);
+
+        return $this->redirect(is_string($return) && str_starts_with($return, '/oauth/authorize?') ? $return : '/');
     }
 
     public function logout(Request $request): Response

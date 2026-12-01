@@ -121,6 +121,9 @@ final class DailyRoutineTest extends TestCase
         $this->work();
         self::assertSame(3, $this->scalar('SELECT COUNT(*) FROM companies'));
 
+        $this->at('07:30');
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM strategies'), 'espera a tarefa agendada do Claude');
+        $this->pdo->exec('UPDATE daily_queue SET created_at = NOW() - INTERVAL 25 MINUTE');
         $this->at('08:05');
         $this->at('08:10');
         self::assertCount(1, $this->mail->sent);
@@ -157,6 +160,7 @@ final class DailyRoutineTest extends TestCase
         $queue = $daily->queue($today);
         self::assertGreaterThanOrEqual(2, count($queue));
         [$a, $b] = [(int) $queue[0]['id'], (int) $queue[1]['id']];
+        $this->c->get(StrategyWriter::class)->writeTemplate($a);
         $actions = $this->c->get(LeadActions::class);
 
         $actions->saveMessages($a, 'Texto meu');
@@ -203,8 +207,27 @@ final class DailyRoutineTest extends TestCase
         return ClaudeFake::reply(ClaudeFake::strategy(['whatsapp' => $whatsapp, 'fatos_citados' => []]));
     }
 
+    public function test_assinatura_sem_escrita_usa_a_api_no_plano_b(): void
+    {
+        $this->withClaude(self::reply('Oi! Texto da API. Posso mandar exemplos?'));
+        $this->at('06:00');
+        $this->work();
+        $this->at('07:30');
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy'"), 'às 07:30 a API não é usada');
+        $this->pdo->exec('UPDATE daily_queue SET created_at = NOW() - INTERVAL 25 MINUTE');
+        $this->at('07:55');
+        $this->at('07:56');
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM jobs WHERE tipo = 'ai.strategy'"), 'sem job repetido');
+        $this->work();
+        $this->at('08:00');
+
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM strategies WHERE provider = 'api'"));
+        self::assertCount(1, $this->mail->sent);
+    }
+
     public function test_rotina_escreve_pela_api_as_0730(): void
     {
+        $this->c->get(SettingsCards::class)->save('ia', ['gerador' => 'api']);
         $this->withClaude(self::reply('Oi! Texto da API. Posso mandar exemplos?'));
         $this->at('06:00');
         $this->work();
@@ -220,6 +243,7 @@ final class DailyRoutineTest extends TestCase
 
     public function test_api_fora_do_ar_cai_no_modelo_apos_tres_tentativas(): void
     {
+        $this->c->get(SettingsCards::class)->save('ia', ['gerador' => 'api']);
         $this->withClaude(new Response(529), new Response(529), new Response(529));
         $this->at('06:00');
         $this->work();

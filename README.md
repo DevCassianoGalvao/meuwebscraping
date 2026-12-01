@@ -85,3 +85,7 @@ Passo a passo para cPanel em [docs/INSTALACAO.md](docs/INSTALACAO.md): a instala
 4. Cron: `cron/worker.php` a cada 1 a 5 minutos e `cron/schedule.php` a cada 5 minutos.
 
 A `APP_KEY` cifra as chaves de API salvas em Configurações. Guarde uma cópia: se ela mudar, essas chaves ficam ilegíveis e precisam ser coladas de novo.
+
+## Conector MCP
+
+Servidor em `/mcp` (SDK `mcp/sdk` 0.10.0, Streamable HTTP sem estado), com 28 ferramentas em `app/Mcp/Tools`, login por token fixo ou OAuth com PKCE. Guia em [docs/MCP.md](docs/MCP.md).

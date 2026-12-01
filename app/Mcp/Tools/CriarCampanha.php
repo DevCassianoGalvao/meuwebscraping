@@ -31,7 +31,8 @@ final class CriarCampanha extends Tool
             'nota_minima' => self::int('Score mínimo para entrar na fila', 0, 100),
             'leads_por_dia' => self::int('Leads por dia', 1, 120),
             'dias' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5], 'description' => 'Dias úteis: 1 = segunda'],
-            'fontes' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['maps', 'cnpj', 'instagram', 'pagespeed', 'tiktok', 'anuncios']], 'description' => 'Fontes desta campanha'],
+            'fontes' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['maps', 'instagram_busca', 'instagram']], 'description' => 'maps = Google Maps; instagram_busca = procurar perfis; instagram = ler o perfil dos leads'],
+            'instagram_so_cidade' => self::bool('Na busca do Instagram, só perfis que citam a cidade ou um bairro'),
             'ativa' => self::bool('Já ativar'),
         ];
     }

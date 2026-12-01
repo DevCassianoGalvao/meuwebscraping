@@ -54,10 +54,13 @@ use App\Services\Jobs\ApifyPollJob;
 use App\Services\Jobs\ApifyStartJob;
 use App\Services\Jobs\DiagnoseJob;
 use App\Services\Jobs\EnrichContactsJob;
+use App\Services\Jobs\EnrichInstagramJob;
+use App\Services\Jobs\InstagramBatch;
 use App\Services\Jobs\JobQueue;
 use App\Services\Jobs\PdoJobQueue;
 use App\Services\Jobs\StrategyJob;
 use App\Services\Jobs\Worker;
+use App\Services\InstagramProfiles;
 use App\Services\LeadActions;
 use App\Services\LeadImporter;
 use App\Services\LoginThrottle;
@@ -76,7 +79,12 @@ use App\Sources\ApifyConnectionTest;
 use App\Sources\ContactSource;
 use App\Sources\GoogleMapsSearch;
 use App\Sources\GoogleMapsSource;
+use App\Sources\InstagramApify;
+use App\Sources\InstagramProfileKind;
+use App\Sources\InstagramSearchKind;
+use App\Sources\MapsKind;
 use App\Sources\MetaConnectionTest;
+use App\Sources\MetaInstagram;
 use App\Sources\Web\PageFetcher;
 use App\Sources\Web\SafePageFetcher;
 use App\Sources\WebsiteContacts;
@@ -160,9 +168,31 @@ $c->set(ApifyBudget::class, static fn (Container $c) => new ApifyBudget(
     $c->get(ApifyApi::class), $c->get(CollectionRepository::class), $c->get(SettingsCards::class),
 ));
 $c->set(GoogleMapsSearch::class, static fn (Container $c) => new GoogleMapsSearch($c->get('apify.config')['google_maps']));
+$c->set(InstagramApify::class, static fn (Container $c) => new InstagramApify($c->get('apify.config')['instagram']));
 $c->set(Searches::class, static fn (Container $c) => new Searches(
-    $c->get(CollectionRepository::class), $c->get(JobQueue::class), $c->get(GoogleMapsSearch::class),
+    $c->get(CollectionRepository::class), $c->get(JobQueue::class), $c->get(GoogleMapsSearch::class), $c->get(InstagramApify::class),
 ));
+// Instagram: perfis pela Meta, com a Apify de reserva.
+$c->set(MetaInstagram::class, static fn (Container $c) => new MetaInstagram($c->get(ClientInterface::class), $c->get(SettingsCards::class)));
+$c->set(InstagramProfiles::class, static fn (Container $c) => new InstagramProfiles(
+    $c->get(CompanyRepository::class), $c->get(JobQueue::class), $c->get(Link::class),
+));
+$c->set(InstagramBatch::class, static fn (Container $c) => new InstagramBatch(
+    $c->get(CampaignRepository::class), $c->get(CompanyRepository::class), $c->get(Searches::class),
+    $c->get(MetaInstagram::class), $c->get(SettingsCards::class), $c->get(JobQueue::class),
+));
+// Um por searches.tipo.
+$c->set('apify.kinds', static fn (Container $c) => [
+    'maps' => new MapsKind(
+        $c->get(GoogleMapsSearch::class), new GoogleMapsSource($c->get(Link::class)), $c->get(LeadImporter::class), $c->get(InstagramBatch::class),
+    ),
+    'instagram' => new InstagramSearchKind(
+        $c->get(InstagramApify::class), $c->get(LeadImporter::class), $c->get(CompanyRepository::class), $c->get(Link::class),
+    ),
+    'instagram_perfil' => new InstagramProfileKind(
+        $c->get(InstagramApify::class), $c->get(InstagramProfiles::class), $c->get(CompanyRepository::class),
+    ),
+]);
 $c->set(ApifyWebhook::class, static fn (Container $c) => new ApifyWebhook(
     $c->get(SettingsCards::class), $c->get(Settings::class), $c->get(CollectionRepository::class), $c->get(JobQueue::class),
 ));
@@ -188,7 +218,7 @@ $c->set(ContactSource::class, static fn (Container $c) => new WebsiteContacts($c
 $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::class), [
     'apify.start' => static fn () => new ApifyStartJob(
         $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(ApifyBudget::class),
-        $c->get(GoogleMapsSearch::class), $c->get(ApifyWebhook::class), $c->get(JobQueue::class),
+        $c->get('apify.kinds'), $c->get(ApifyWebhook::class), $c->get(JobQueue::class),
         $c->get(Settings::class), $c->get('apify.config'),
     ),
     'apify.poll' => static fn () => new ApifyPollJob(
@@ -196,7 +226,11 @@ $c->set(Worker::class, static fn (Container $c) => new Worker($c->get(JobQueue::
     ),
     'apify.import' => static fn () => new ApifyImportJob(
         $c->get(CollectionRepository::class), $c->get(ApifyApi::class), $c->get(JobQueue::class), $c->get('apify.config'),
-        new GoogleMapsSource($c->get(Link::class)), $c->get(LeadImporter::class),
+        $c->get('apify.kinds'),
+    ),
+    'instagram.batch' => static fn () => $c->get(InstagramBatch::class),
+    'enrich.instagram' => static fn () => new EnrichInstagramJob(
+        $c->get(CompanyRepository::class), $c->get(MetaInstagram::class), $c->get(InstagramProfiles::class),
     ),
     'ai.strategy' => static fn () => new StrategyJob($c->get(StrategyWriter::class)),
     'enrich.contacts' => static fn () => new EnrichContactsJob(
@@ -232,7 +266,7 @@ $c->set(LeadActions::class, static fn (Container $c) => new LeadActions(
 ));
 $c->set(CampaignRunner::class, static fn (Container $c) => new CampaignRunner(
     $c->get(CampaignRepository::class), $c->get(Searches::class), $c->get(GoogleMapsSearch::class),
-    $c->get(SpendLedger::class), $c->get(SettingsCards::class), $c->get(AuditLogRepository::class),
+    $c->get(SpendLedger::class), $c->get(SettingsCards::class), $c->get(AuditLogRepository::class), $c->get(InstagramApify::class),
 ));
 $c->set(DailyRoutine::class, static fn (Container $c) => new DailyRoutine(
     $c->get(CampaignRepository::class), $c->get(CampaignRunner::class), $c->get(QueueBuilder::class),

@@ -141,7 +141,7 @@
     <div x-show="aba === 'supressao'" class="mt-5 space-y-3">
         <p class="text-sm text-muted">Quem pediu para não ser contatado. Vale para todos os canais e nunca é apagada.</p>
         <form class="card flex flex-col gap-2 p-4 sm:flex-row" @submit.prevent="suprimir()">
-            <input class="input sm:flex-1" x-model="novoValor" placeholder="E-mail, telefone ou domínio" aria-label="E-mail, telefone ou domínio" required>
+            <input class="input sm:flex-1" x-model="novoValor" placeholder="E-mail, telefone, domínio ou @instagram" aria-label="E-mail, telefone, domínio ou @ do Instagram" required>
             <input class="input sm:flex-1" x-model="novoMotivo" placeholder="Motivo (opcional)" aria-label="Motivo" maxlength="255">
             <button type="submit" class="btn btn-primary"><i x-icon="'plus'"></i> Adicionar</button>
         </form>
@@ -156,7 +156,7 @@
         <ul class="card divide-y divide-line">
             <template x-for="s in supressao.itens" :key="s.tipo + s.valor">
                 <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3 text-sm">
-                    <span class="flex min-w-0 items-center gap-2"><span class="tag" x-text="({ email: 'e-mail', telefone: 'telefone', dominio: 'domínio' })[s.tipo]"></span><span class="truncate" x-text="s.valor"></span></span>
+                    <span class="flex min-w-0 items-center gap-2"><span class="tag" x-text="({ email: 'e-mail', telefone: 'telefone', dominio: 'domínio', instagram: 'Instagram' })[s.tipo]"></span><span class="truncate" x-text="s.valor"></span></span>
                     <span class="text-[13px] text-muted" x-text="(s.motivo || '') + ' · ' + data(s.created_at)"></span>
                 </li>
             </template>

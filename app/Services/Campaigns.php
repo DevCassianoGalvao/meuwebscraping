@@ -86,6 +86,13 @@ final class Campaigns
         if ($playbook > 0 && !$this->playbooks->exists($playbook)) {
             $errors['playbook_id'] = 'Playbook não encontrado.';
         }
+        $sources = null;
+        if (array_key_exists('fontes', $input)) {
+            $sources = array_values(array_intersect(CampaignRunner::SOURCES, (array) $input['fontes']));
+            if (array_intersect(['maps', 'instagram_busca'], $sources) === []) {
+                $errors['fontes'] = 'Ligue o Google Maps ou a busca no Instagram.';
+            }
+        }
         if ($id !== null && $this->campaigns->find($id) === null) {
             $errors['id'] = 'Campanha não encontrada.';
         }
@@ -106,12 +113,18 @@ final class Campaigns
                 'so_celular' => filter_var($input['so_celular'] ?? false, FILTER_VALIDATE_BOOL),
                 'min_avaliacoes' => $minReviews,
                 'excluir' => $list('excluir'),
+                'instagram_so_cidade' => filter_var($input['instagram_so_cidade'] ?? true, FILTER_VALIDATE_BOOL),
             ]),
             'nota_minima' => $minimum,
             'leads_por_dia' => $perDay,
             'dias_semana' => implode(',', $days),
             'status' => filter_var($input['ativa'] ?? false, FILTER_VALIDATE_BOOL) ? 'ativa' : 'pausada',
         ];
+
+        // Quem não informa as fontes (atalhos e edições parciais) mantém o que já havia.
+        if ($sources !== null) {
+            $data['fontes_json'] = $json($sources);
+        }
 
         if ($id === null) {
             $id = $this->campaigns->insert($data + ['bairros_varridos_json' => '[]']);
@@ -149,7 +162,7 @@ final class Campaigns
             ? str_replace($source['cidade'], $city, $source['nome'])
             : "{$source['nome']} · {$city}";
 
-        $copy = array_intersect_key($source, array_flip(['termos_json', 'uf', 'playbook_id', 'filtros_json', 'nota_minima', 'leads_por_dia', 'dias_semana']));
+        $copy = array_intersect_key($source, array_flip(['termos_json', 'uf', 'playbook_id', 'filtros_json', 'fontes_json', 'nota_minima', 'leads_por_dia', 'dias_semana']));
         $newId = $this->campaigns->insert($copy + [
             'nome' => mb_substr($name, 0, 120), 'cidade' => $city, 'status' => 'pausada',
             'bairros_json' => '[]', 'bairros_varridos_json' => '[]',

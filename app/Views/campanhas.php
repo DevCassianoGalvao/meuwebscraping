@@ -36,7 +36,7 @@
             <ul class="mt-3 flex flex-wrap gap-1.5" x-show="d.rodada.buscas.length">
                 <template x-for="(b, i) in d.rodada.buscas" :key="i">
                     <li class="badge" :class="b.status === 'pronto' ? 'badge-ok' : ['falhou', 'bloqueada'].includes(b.status) ? 'badge-off !text-danger' : 'badge-accent'"
-                        x-text="(b.bairro || 'cidade toda') + ': ' + situacao(b)"></li>
+                        x-text="nomeBusca(b) + ': ' + situacao(b)"></li>
                 </template>
             </ul>
             <p class="mt-3 text-sm text-muted" x-show="d.rodada.fase !== 'concluida'" x-text="andamento()"></p>
@@ -91,10 +91,10 @@
                     <div><dt class="text-xs text-muted">Leads por dia</dt><dd class="tabular-nums" x-text="c.leads_por_dia + ' · nota ≥ ' + c.nota_minima"></dd></div>
                     <div><dt class="text-xs text-muted">Dias</dt>
                         <dd class="mt-0.5 flex gap-1"><template x-for="s in semana" :key="s.n"><span class="flex size-5 items-center justify-center rounded text-[11px]" :class="c.dias.includes(s.n) ? 'bg-accent text-white' : 'bg-white/5 text-muted'" :title="s.nome" x-text="s.nome[0]"></span></template></dd></div>
-                    <div><dt class="text-xs text-muted">Próxima rodada</dt><dd class="tabular-nums" x-text="c.plano.alvos.length ? '≈ ' + usd(c.plano.custo_usd) : '—'"></dd></div>
+                    <div><dt class="text-xs text-muted">Próxima rodada</dt><dd class="tabular-nums" x-text="c.plano.alvos.length || c.plano.instagram ? '≈ ' + usd(c.plano.custo_usd) : '—'"></dd></div>
                 </dl>
 
-                <div class="mt-3 flex flex-wrap gap-1.5"><template x-for="f in filtros(c)" :key="f"><span class="tag"><i x-icon="'filter'"></i><span x-text="f"></span></span></template></div>
+                <div class="mt-3 flex flex-wrap gap-1.5"><template x-for="f in nomesFontes(c)" :key="f"><span class="tag"><i x-icon="'target'"></i><span x-text="f"></span></span></template><template x-for="f in filtros(c)" :key="f"><span class="tag"><i x-icon="'filter'"></i><span x-text="f"></span></span></template></div>
 
                 <div class="mt-4">
                     <div class="flex flex-wrap justify-between gap-2 text-xs text-muted">
@@ -145,6 +145,15 @@
                         <label class="label">Bairros para a busca fatiada (separados por vírgula)<textarea class="input min-h-20" x-model="form.bairros"></textarea></label>
                     </section>
 
+                    <fieldset class="grid gap-1">
+                        <legend class="section-title !mb-1">Onde buscar</legend>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Google Maps<input type="checkbox" class="switch" :checked="form.fontes.includes('maps')" @change="fonte('maps')"></label>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Instagram: procurar perfis pelo termo e cidade<input type="checkbox" class="switch" :checked="form.fontes.includes('instagram_busca')" @change="fonte('instagram_busca')"></label>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm" x-show="form.fontes.includes('instagram_busca')">Só perfis que citam a cidade ou um bairro<input type="checkbox" class="switch" x-model="form.instagram_so_cidade"></label>
+                        <label class="flex min-h-11 items-center justify-between gap-3 text-sm">Ler o Instagram dos leads (bio, seguidores, último post)<input type="checkbox" class="switch" :checked="form.fontes.includes('instagram')" @change="fonte('instagram')"></label>
+                        <span class="text-xs text-danger" x-text="erros.fontes"></span>
+                    </fieldset>
+
                     <label class="label">Playbook preferido
                         <select class="input" x-model.number="form.playbook_id">
                             <option value="0">Automático</option>
@@ -177,7 +186,7 @@
                 </div>
                 <footer class="border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <p class="mb-2 text-[13px] text-muted">Custo estimado: <b class="text-txt tabular-nums" x-text="'≈ ' + usd(custoDia)"></b> por rodada · <span class="tabular-nums" x-text="'≈ ' + usd(custoDia * form.dias.length * 4.4) + ' por mês'"></span>
-                        <span class="block text-xs" x-text="'Até ' + d.lugares_dia + ' lugares por dia (ajuste em Configurações).'"></span></p>
+                        <span class="block text-xs" x-text="'Até ' + d.lugares_dia + ' lugares por dia no Maps; a busca no Instagram (' + d.perfis_busca + ' perfis) repete uma vez por semana. Ajuste em Configurações.'"></span></p>
                     <button type="submit" class="btn btn-primary w-full" :disabled="ocupado">Salvar campanha</button>
                 </footer>
             </form>
@@ -190,13 +199,14 @@
             <form @submit.prevent="rodar()">
                 <h2 class="font-semibold">Rodar agora</h2>
                 <p class="mt-2 text-sm text-muted"><span class="text-txt" x-text="confirmar.c.nome"></span>: coleta, avalia e monta a fila de hoje sem esperar o horário.</p>
-                <label class="mt-4 flex min-h-11 items-center justify-between gap-3 text-sm">Buscar lugares novos na Apify<input type="checkbox" class="switch" x-model="opcoes.coletar" :disabled="!podeColetar(confirmar.c)"></label>
+                <label class="mt-4 flex min-h-11 items-center justify-between gap-3 text-sm">Buscar leads novos<input type="checkbox" class="switch" x-model="opcoes.coletar" :disabled="!podeColetar(confirmar.c)"></label>
                 <p class="text-xs text-muted" x-show="confirmar.c.rodando">Já há uma coleta em andamento; vou acompanhar essa.</p>
-                <p class="text-xs text-muted" x-show="!confirmar.c.rodando && !confirmar.c.plano.alvos.length">Todos os bairros já foram varridos; só monto a fila com o que existe.</p>
+                <p class="text-xs text-muted" x-show="!confirmar.c.rodando && !podeColetar(confirmar.c)">Todos os bairros já foram varridos; só monto a fila com o que existe.</p>
                 <div x-show="opcoes.coletar && podeColetar(confirmar.c)">
-                    <label class="label mt-2">Quantos lugares buscar<input type="number" min="1" max="200" class="input" x-model.number="opcoes.lugares"><span class="text-xs text-danger" x-text="erros.lugares"></span></label>
-                    <p class="mt-2 rounded-lg border border-line p-3 text-sm">Custo estimado <b class="tabular-nums" x-text="'≈ ' + usd3((opcoes.lugares || 0) * d.usd_por_lugar)"></b>. Saldo até o teto: <b class="tabular-nums" x-text="usd(Math.max(0, d.teto - d.gasto - d.reservado))"></b>.
-                        <span class="mt-1 block text-xs text-muted" x-show="opcoes.lugares < d.lugares_dia">Rodada menor que a do dia conta como teste: o bairro continua na lista.</span></p>
+                    <label class="label mt-2">Quantos resultados buscar em cada fonte<input type="number" min="1" max="200" class="input" x-model.number="opcoes.lugares"><span class="text-xs text-danger" x-text="erros.lugares"></span></label>
+                    <p class="mt-2 rounded-lg border border-line p-3 text-sm">Custo estimado <b class="tabular-nums" x-text="'≈ ' + usd3(custoRodada(confirmar.c))"></b>. Saldo até o teto: <b class="tabular-nums" x-text="usd(Math.max(0, d.teto - d.gasto - d.reservado))"></b>.
+                        <span class="mt-1 block text-xs text-muted" x-show="confirmar.c.plano.alvos.length && opcoes.lugares < d.lugares_dia">Rodada menor que a do dia conta como teste: o bairro continua na lista.</span>
+                        <span class="mt-1 block text-xs text-muted" x-text="detalheRodada(confirmar.c)"></span></p>
                 </div>
                 <label class="label mt-3">Quem escreve as mensagens
                     <select class="input" x-model="opcoes.escritor">

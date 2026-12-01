@@ -17,6 +17,12 @@ final class FakeApify implements ApifyApi
     /** @var list<int> */
     public array $offsets = [];
 
+    /** @var array<string, list<array<string,mixed>>> itens por Actor; os demais recebem os do construtor */
+    public array $byActor = [];
+
+    /** @var list<array{actor:string, input:array<string,mixed>}> */
+    public array $runs = [];
+
     /** @param list<array<string,mixed>> $items */
     public function __construct(private readonly array $items)
     {
@@ -28,12 +34,15 @@ final class FakeApify implements ApifyApi
         $this->lastMaxCharge = $maxChargeUsd;
         $this->lastWebhook = $webhookUrl;
 
-        return ['id' => "run-{$this->started}", 'defaultDatasetId' => 'ds-1', 'status' => 'READY'];
+        $this->runs[] = ['actor' => $actorId, 'input' => $input];
+        $dataset = isset($this->byActor[$actorId]) ? $actorId : 'ds-1';
+
+        return ['id' => "run-{$this->started}", 'defaultDatasetId' => $dataset, 'status' => 'READY'];
     }
 
     public function getRun(string $runId): array
     {
-        return ['id' => $runId, 'status' => $this->status, 'defaultDatasetId' => 'ds-1',
+        return ['id' => $runId, 'status' => $this->status,
             'usageTotalUsd' => $this->status === 'RUNNING' ? 0 : 0.0121];
     }
 
@@ -41,7 +50,7 @@ final class FakeApify implements ApifyApi
     {
         $this->offsets[] = $offset;
 
-        return array_slice($this->items, $offset, $limit);
+        return array_slice($this->byActor[$datasetId] ?? $this->items, $offset, $limit);
     }
 
     public function monthlyUsageUsd(): float

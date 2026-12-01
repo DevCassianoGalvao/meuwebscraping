@@ -7,6 +7,8 @@ declare(strict_types=1);
 return [
     'actors' => [
         'google_maps' => 'compass~crawler-google-places',
+        'instagram_busca' => 'apify~instagram-search-scraper',
+        'instagram_perfil' => 'apify~instagram-profile-scraper',
     ],
 
     // Preço por evento do Google Maps Scraper no plano Free, conferido em 30/11/2026
@@ -17,6 +19,12 @@ return [
         'usd_por_inicio' => 0.00005,
         // A Apify recusa um limite de gasto por run menor que este.
         'teto_minimo_por_run_usd' => 0.50,
+    ],
+
+    // Preço por resultado no plano Free, conferido em 30/11/2026 nas páginas dos Actors oficiais.
+    'instagram' => [
+        'usd_por_busca' => 0.0027,
+        'usd_por_perfil' => 0.0026,
     ],
 
     'run_timeout_segundos' => 3600,

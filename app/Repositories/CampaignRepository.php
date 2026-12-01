@@ -61,7 +61,7 @@ final class CampaignRepository
     public function neighborhoodStatuses(int $id): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT COALESCE(bairro, '') AS bairro, status FROM searches WHERE campaign_id = :id ORDER BY id"
+            "SELECT COALESCE(bairro, '') AS bairro, status FROM searches WHERE campaign_id = :id AND tipo = 'maps' ORDER BY id"
         );
         $stmt->execute(['id' => $id]);
         $statuses = [];
@@ -76,7 +76,7 @@ final class CampaignRepository
     public function lastYield(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT DATE(MAX(created_at)) FROM searches WHERE campaign_id = :id AND status = 'pronto'"
+            "SELECT DATE(MAX(created_at)) FROM searches WHERE campaign_id = :id AND status = 'pronto' AND tipo IN ('maps', 'instagram')"
         );
         $stmt->execute(['id' => $id]);
         $day = $stmt->fetchColumn();
@@ -91,7 +91,7 @@ final class CampaignRepository
              JOIN apify_runs a ON a.search_id = b.id
              JOIN raw_payloads r ON r.apify_run_id = a.id
              JOIN companies c ON c.id = r.company_id
-             WHERE b.campaign_id = :id AND b.status = 'pronto' AND DATE(b.created_at) = :dia"
+             WHERE b.campaign_id = :id AND b.status = 'pronto' AND b.tipo IN ('maps', 'instagram') AND DATE(b.created_at) = :dia"
         );
         $stmt->execute(['id' => $id, 'dia' => $day]);
         $row = $stmt->fetch();
@@ -120,11 +120,11 @@ final class CampaignRepository
         ];
     }
 
-    /** @return list<array{bairro:?string, status:string, itens:?int}> */
+    /** @return list<array{tipo:string, bairro:?string, status:string, itens:?int}> */
     public function searchesAfter(int $campaignId, int $searchId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT bairro, status, itens FROM searches WHERE campaign_id = :c AND id > :s ORDER BY id'
+            'SELECT tipo, bairro, status, itens FROM searches WHERE campaign_id = :c AND id > :s ORDER BY id'
         );
         $stmt->execute(['c' => $campaignId, 's' => $searchId]);
 
@@ -179,11 +179,37 @@ final class CampaignRepository
         )->fetchColumn();
     }
 
+    public function hasPendingBatch(int $campaignId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM jobs WHERE tipo = 'instagram.batch' AND status = 'pendente'
+             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.campaign_id')) AS UNSIGNED) = :id"
+        );
+        $stmt->bindValue('id', $campaignId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    /** Há quantos dias foi a última busca de perfis que não falhou (null = nunca). */
+    public function daysSinceInstagramSearch(int $campaignId): ?int
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT DATEDIFF(CURDATE(), DATE(MAX(created_at))) FROM searches
+             WHERE campaign_id = :id AND tipo = 'instagram' AND status NOT IN ('falhou', 'bloqueada')"
+        );
+        $stmt->execute(['id' => $campaignId]);
+        $days = $stmt->fetchColumn();
+
+        return $days === null || $days === false ? null : (int) $days;
+    }
+
     public function pendingLeadJobs(): int
     {
         return (int) $this->pdo->query(
-            "SELECT COUNT(*) FROM jobs WHERE tipo IN ('enrich.contacts', 'diagnose') AND status IN ('pendente', 'executando')
-             AND executar_em <= NOW()"
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('pendente', 'executando')
+             AND (tipo = 'instagram.batch'
+                  OR (tipo IN ('enrich.contacts', 'enrich.instagram', 'diagnose') AND executar_em <= NOW()))"
         )->fetchColumn();
     }
 }

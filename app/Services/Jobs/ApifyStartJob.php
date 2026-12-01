@@ -11,18 +11,21 @@ use App\Services\Apify\ApifyException;
 use App\Services\Apify\BudgetExceeded;
 use App\Services\ApifyWebhook;
 use App\Services\Settings;
-use App\Sources\GoogleMapsSearch;
+use App\Sources\SearchKind;
 use Throwable;
 
 /** apify.start: confere o teto de gasto e dispara o run de uma busca. */
 final class ApifyStartJob implements JobHandler
 {
-    /** @param array<string,mixed> $config config/apify.php */
+    /**
+     * @param array<string,mixed> $config config/apify.php
+     * @param array<string, SearchKind> $kinds por searches.tipo
+     */
     public function __construct(
         private readonly CollectionRepository $collection,
         private readonly ApifyApi $api,
         private readonly ApifyBudget $budget,
-        private readonly GoogleMapsSearch $maps,
+        private readonly array $kinds,
         private readonly ApifyWebhook $webhook,
         private readonly JobQueue $queue,
         private readonly Settings $settings,
@@ -37,10 +40,11 @@ final class ApifyStartJob implements JobHandler
         if ($search === null || $search['status'] !== 'pendente' || $this->collection->searchHasRun($searchId)) {
             return;
         }
+        $kind = $this->kinds[$search['tipo']]
+            ?? throw new PermanentFailure("Tipo de busca desconhecido: {$search['tipo']}");
         $params = json_decode((string) $search['params_json'], true);
-        $limit = (int) $params['limite'];
-        $terms = $params['termos'] ?? [$search['termo']];
-        $estimate = $this->maps->estimateUsd($limit * count($terms));
+        $params['termos'] ??= [$search['termo']];
+        $estimate = $kind->estimateUsd($params);
 
         try {
             $remaining = $this->budget->assertFits($estimate);
@@ -49,10 +53,11 @@ final class ApifyStartJob implements JobHandler
                 $this->config['google_maps']['teto_minimo_por_run_usd'],
                 round(min($estimate * 1.5, $remaining), 2),
             );
-            $actor = (string) $this->settings->get('actors.google_maps', $this->config['actors']['google_maps']);
+            $key = $kind->actorKey();
+            $actor = (string) $this->settings->get("actors.{$key}", $this->config['actors'][$key]);
             $run = $this->api->startRun(
                 $actor,
-                $this->maps->input($terms, $params['local'], $limit),
+                $kind->input($params),
                 $maxCharge,
                 $this->config['run_timeout_segundos'],
                 $this->webhook->url(),

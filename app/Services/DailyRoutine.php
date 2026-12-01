@@ -139,7 +139,7 @@ final class DailyRoutine
             $searches = $this->runner->run((int) $campaign['id'], 'cron');
             $message = $searches > 0
                 ? "{$searches} busca(s) enfileirada(s)"
-                : 'todos os bairros já foram varridos';
+                : 'nada novo para buscar hoje';
         } catch (ValidationException $e) {
             $message = $e->getMessage();
         }

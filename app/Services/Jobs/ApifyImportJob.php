@@ -7,9 +7,7 @@ namespace App\Services\Jobs;
 use App\Repositories\CollectionRepository;
 use App\Services\Apify\ApifyApi;
 use App\Services\Apify\ApifyException;
-use App\Services\LeadImporter;
-use App\Sources\GoogleMapsSearch;
-use App\Sources\LeadSource;
+use App\Sources\SearchKind;
 
 /**
  * apify.import: converte uma página do dataset em empresas (sem duplicar), guarda o dado bruto
@@ -17,14 +15,16 @@ use App\Sources\LeadSource;
  */
 final class ApifyImportJob implements JobHandler
 {
-    /** @param array<string,mixed> $config config/apify.php */
+    /**
+     * @param array<string,mixed> $config config/apify.php
+     * @param array<string, SearchKind> $kinds por searches.tipo
+     */
     public function __construct(
         private readonly CollectionRepository $collection,
         private readonly ApifyApi $api,
         private readonly JobQueue $queue,
         private readonly array $config,
-        private readonly LeadSource $source,
-        private readonly LeadImporter $importer,
+        private readonly array $kinds,
     ) {
     }
 
@@ -53,13 +53,12 @@ final class ApifyImportJob implements JobHandler
                 return;
             }
             $search = $this->collection->search($searchId) ?? [];
+            $kind = $this->kinds[$search['tipo'] ?? ''] ?? throw new PermanentFailure('Tipo de busca desconhecido.');
             foreach ($items as $item) {
-                $item = GoogleMapsSearch::minimize($item);
-                $lead = $this->source->normalize($item, $search);
-                $companyId = $lead === null ? null : $this->importer->import($lead);
-                // Quem pediu para sair não fica guardado, nem como dado bruto.
-                if ($lead === null || $companyId !== null) {
-                    $this->collection->insertRawPayload($runId, $companyId, $this->source->name(), $item);
+                $item = $kind->minimize($item);
+                $result = $kind->import($item, $search);
+                if ($result['guardar']) {
+                    $this->collection->insertRawPayload($runId, $result['empresa'], $kind->source(), $item);
                 }
             }
 
@@ -68,6 +67,7 @@ final class ApifyImportJob implements JobHandler
 
                 return;
             }
+            $kind->finish($search);
             $cost = max((float) $run['custo_usd'], (float) ($remote['usageTotalUsd'] ?? 0));
             $this->collection->updateRun($runId, $run['status'], null, $cost, true);
             $this->collection->finishSearch(

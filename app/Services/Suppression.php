@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Repositories\AuditLogRepository;
 use App\Repositories\SuppressionRepository;
+use App\Support\Link;
 
 /** Quem pediu para não ser contatado. Valores são normalizados para a comparação funcionar. */
 final class Suppression
@@ -19,13 +20,22 @@ final class Suppression
     }
 
     /**
-     * E-mail em minúsculas; telefone só com dígitos, sem o 55 do país; domínio sem www.
+     * E-mail em minúsculas; telefone só com dígitos, sem o 55 do país; domínio sem www;
+     * Instagram como @ ou link do perfil.
      *
-     * @return array{tipo:string, valor:string}|null null quando não é nenhum dos três
+     * @return array{tipo:string, valor:string}|null null quando não é nenhum dos quatro
      */
     public static function normalize(string $raw): ?array
     {
         $value = mb_strtolower(trim($raw));
+
+        if (preg_match('/^@([a-z0-9._]{1,30})$/', $value, $m)) {
+            return ['tipo' => 'instagram', 'valor' => $m[1]];
+        }
+        $handle = Link::instagramHandle($value);
+        if ($handle !== null) {
+            return ['tipo' => 'instagram', 'valor' => $handle];
+        }
 
         if (str_contains($value, '@')) {
             return filter_var($value, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)
@@ -55,7 +65,7 @@ final class Suppression
     public function add(string $raw, string $reason = ''): bool
     {
         $entry = self::normalize($raw)
-            ?? throw new ValidationException(['valor' => 'Informe um e-mail, telefone com DDD ou domínio válido.']);
+            ?? throw new ValidationException(['valor' => 'Informe um e-mail, telefone com DDD, domínio ou @ do Instagram.']);
         $reason = mb_substr(trim($reason), 0, 255) ?: 'adicionado à mão';
 
         $added = $this->list->add($entry['tipo'], $entry['valor'], $reason);

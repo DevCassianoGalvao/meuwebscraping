@@ -146,7 +146,7 @@ final class CampaignController extends Controller
             $running = $repository->running($id) > 0;
 
             $warning = null;
-            if (!$running && $plan['alvos'] === []) {
+            if (!$running && $plan['alvos'] === [] && in_array('maps', CampaignRunner::sources($c), true)) {
                 $warning = $neighborhoods === []
                     ? 'A cidade já foi buscada. Adicione bairros para achar mais empresas, ou recomece a varredura.'
                     : 'Todos os bairros foram varridos. Adicione outro bairro, duplique para uma cidade vizinha ou recomece.';
@@ -169,6 +169,8 @@ final class CampaignController extends Controller
                 'so_celular' => (bool) ($filters['so_celular'] ?? false),
                 'min_avaliacoes' => (int) ($filters['min_avaliacoes'] ?? 0),
                 'excluir' => $filters['excluir'] ?? [],
+                'instagram_so_cidade' => (bool) ($filters['instagram_so_cidade'] ?? true),
+                'fontes' => CampaignRunner::sources($c),
                 'nota_minima' => (int) $c['nota_minima'],
                 'leads_por_dia' => (int) $c['leads_por_dia'],
                 'dias' => array_map('intval', explode(',', $c['dias_semana'])),
@@ -180,7 +182,8 @@ final class CampaignController extends Controller
             ];
         }, $repository->all());
 
-        $maps = $this->container->get('apify.config')['google_maps'];
+        $apify = $this->container->get('apify.config');
+        $maps = $apify['google_maps'];
 
         return [
             'rodada' => $this->forced()->report(date('Y-m-d')),
@@ -197,6 +200,10 @@ final class CampaignController extends Controller
             'horario' => $cards->value('coleta', 'horario'),
             'lugares_dia' => (int) $cards->value('coleta', 'lugares_dia'),
             'usd_por_lugar' => $maps['usd_por_lugar'],
+            'usd_por_busca_ig' => $apify['instagram']['usd_por_busca'],
+            'usd_por_perfil_ig' => $apify['instagram']['usd_por_perfil'],
+            'perfis_busca' => (int) $cards->value('coleta', 'perfis_busca'),
+            'perfis_dia' => (int) $cards->value('coleta', 'perfis_instagram_dia'),
             'dia_hoje' => (int) date('N'),
         ];
     }

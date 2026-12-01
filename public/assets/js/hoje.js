@@ -67,7 +67,7 @@ document.addEventListener('alpine:init', () => {
     wa(numero, texto) { return 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : ''); },
     naFila(id) { return this.d.leads.find((l) => l.id === id) || null; },
     descrever(h) {
-      const nomes = { nota: 'Anotação', email_aprovado: 'E-mail aprovado', email_cancelado: 'E-mail retirado da fila', dm_aberta: 'DM copiada e perfil aberto', whatsapp_aberto: 'WhatsApp aberto', enviei: 'Mensagem enviada por WhatsApp', descartado: 'Descartado', desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar' };
+      const nomes = { nota: 'Anotação', email_aprovado: 'E-mail aprovado', email_cancelado: 'E-mail retirado da fila', dm_aberta: 'DM copiada e perfil aberto', whatsapp_aberto: 'WhatsApp aberto', enviei: 'Mensagem marcada como enviada', descartado: 'Descartado', desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar' };
       if (h.tipo === 'etapa_alterada') {
         const n = Object.fromEntries(ETAPAS);
         return 'Etapa: ' + (n[h.dados.de] || h.dados.de) + ' → ' + (n[h.dados.para] || h.dados.para);
@@ -189,6 +189,8 @@ document.addEventListener('alpine:init', () => {
       const data = await this.pedirIa('/leads/' + id + '/dm', {});
       this.gerando = null;
       if (!data) { if (this.dmAberta === id) this.dmAberta = null; return; }
+      const lead = this.naFila(id);
+      if (lead && !this.aberta) { this.dmAberta = id; lead.dm = data.dm; }
       if (this.ficha?.id === id) await this.recarregarFicha(id);
     },
     /* O link abre o perfil; aqui o texto é copiado e o clique registrado. */

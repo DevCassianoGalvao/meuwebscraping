@@ -88,6 +88,11 @@ final class Scoring
             $points += 5;
         }
 
+        // Achado no Instagram sem outro contato: ainda dá para abordar pela DM.
+        if ($points === 0 && ($company['fonte'] ?? '') === 'instagram' && !empty($company['instagram'])) {
+            $points = 3;
+        }
+
         return min(15, $points);
     }
 }

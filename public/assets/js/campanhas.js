@@ -29,9 +29,15 @@ document.addEventListener('alpine:init', () => {
     },
     /* Estimativa mensal das campanhas ativas, no preço por lugar. */
     get mensal() {
-      return this.d.campanhas.filter((c) => c.ativa).reduce((s, c) => s + c.dias.length * 4.4 * this.d.lugares_dia * this.d.usd_por_lugar, 0);
+      return this.d.campanhas.filter((c) => c.ativa).reduce((s, c) => s
+        + (c.fontes.includes('maps') ? c.dias.length * 4.4 * this.d.lugares_dia * this.d.usd_por_lugar : 0)
+        + (c.fontes.includes('instagram_busca') ? 4.4 * this.d.perfis_busca * this.d.usd_por_busca_ig : 0), 0);
     },
-    get custoDia() { return this.d.lugares_dia * this.d.usd_por_lugar; },
+    get custoDia() {
+      const fontes = this.form ? this.form.fontes : [];
+      return (fontes.includes('maps') ? this.d.lugares_dia * this.d.usd_por_lugar : 0)
+        + (fontes.includes('instagram_busca') ? this.d.perfis_busca * this.d.usd_por_busca_ig / (this.form.dias.length || 1) : 0);
+    },
 
     async enviar(path, body) {
       this.ocupado = true;
@@ -52,23 +58,48 @@ document.addEventListener('alpine:init', () => {
 
     novo() {
       this.erros = {};
-      this.form = { id: 0, nome: '', termos: '', cidade: '', uf: 'RJ', bairros: '', playbook_id: 0, sem_site: false, so_celular: false, min_avaliacoes: 0, excluir: '', nota_minima: 50, leads_por_dia: 30, dias: [1, 2, 3, 4, 5], ativa: true };
+      this.form = { id: 0, nome: '', termos: '', cidade: '', uf: 'RJ', bairros: '', playbook_id: 0, sem_site: false, so_celular: false, min_avaliacoes: 0, excluir: '', instagram_so_cidade: true, fontes: ['maps', 'instagram_busca', 'instagram'], nota_minima: 50, leads_por_dia: 30, dias: [1, 2, 3, 4, 5], ativa: true };
     },
     editar(c) {
       this.erros = {};
-      this.form = { ...c, termos: c.termos.join(', '), bairros: c.bairros.map((b) => b.nome).join(', '), excluir: c.excluir.join(', '), dias: [...c.dias] };
+      this.form = { ...c, termos: c.termos.join(', '), bairros: c.bairros.map((b) => b.nome).join(', '), excluir: c.excluir.join(', '), dias: [...c.dias], fontes: [...c.fontes] };
     },
     marcarDia(n) {
       this.form.dias = this.form.dias.includes(n) ? this.form.dias.filter((d) => d !== n) : [...this.form.dias, n].sort();
     },
     async salvar() {
-      const campos = ['id', 'nome', 'termos', 'cidade', 'uf', 'bairros', 'playbook_id', 'sem_site', 'so_celular', 'min_avaliacoes', 'excluir', 'nota_minima', 'leads_por_dia', 'dias', 'ativa'];
+      const campos = ['id', 'nome', 'termos', 'cidade', 'uf', 'bairros', 'playbook_id', 'sem_site', 'so_celular', 'min_avaliacoes', 'excluir', 'instagram_so_cidade', 'fontes', 'nota_minima', 'leads_por_dia', 'dias', 'ativa'];
       if (await this.enviar('/campanhas', Object.fromEntries(campos.map((k) => [k, this.form[k]])))) this.form = null;
     },
     alternar(c) { this.enviar('/campanhas/' + c.id + '/status', { ativa: !c.ativa }); },
     /* Rodada forçada: a tela pede uma fatia do trabalho por vez. */
     usd3(v) { return 'US$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }); },
-    podeColetar(c) { return c.rodando || c.plano.alvos.length > 0; },
+    podeColetar(c) { return c.rodando || c.plano.alvos.length > 0 || c.fontes.includes('instagram_busca'); },
+    nomesFontes(c) {
+      const nomes = { maps: 'Google Maps', instagram_busca: 'busca no Instagram', instagram: 'lê o Instagram' };
+      return c.fontes.map((f) => nomes[f]);
+    },
+    nomeBusca(b) {
+      if (b.tipo === 'instagram') return 'Instagram: busca';
+      if (b.tipo === 'instagram_perfil') return 'Instagram: perfis';
+      return b.bairro || 'cidade toda';
+    },
+    custoRodada(c) {
+      const n = this.opcoes.lugares || 0;
+      const maps = c.plano.alvos.length ? n * this.d.usd_por_lugar : 0;
+      const busca = c.fontes.includes('instagram_busca') ? Math.min(n, this.d.perfis_busca) * this.d.usd_por_busca_ig : 0;
+      return maps + busca;
+    },
+    detalheRodada(c) {
+      const partes = [];
+      if (c.plano.alvos.length) partes.push('até ' + this.opcoes.lugares + ' lugares no Maps');
+      if (c.fontes.includes('instagram_busca')) partes.push('até ' + Math.min(this.opcoes.lugares || 0, this.d.perfis_busca) + ' perfis na busca do Instagram');
+      if (c.fontes.includes('instagram') && c.plano.alvos.length) partes.push('perfis dos leads do Maps à parte (grátis pela Meta, ou ≈ ' + this.usd3(this.d.usd_por_perfil_ig) + ' cada)');
+      return partes.join('; ') + '.';
+    },
+    fonte(nome) {
+      this.form.fontes = this.form.fontes.includes(nome) ? this.form.fontes.filter((f) => f !== nome) : [...this.form.fontes, nome];
+    },
     abrirRodada(c) {
       this.erros = {};
       this.opcoes = { coletar: this.podeColetar(c), lugares: Math.min(10, this.d.lugares_dia), escritor: this.d.escritor_padrao };
@@ -118,7 +149,7 @@ document.addEventListener('alpine:init', () => {
       return (nomes[b.status] || b.status) + (b.status === 'pronto' && b.itens !== null ? ' (' + b.itens + ')' : '');
     },
     etapa(tipo) {
-      return { 'apify.start': 'Início da busca', 'apify.poll': 'Consulta da busca', 'apify.import': 'Importação', 'enrich.contacts': 'Contatos do site', diagnose: 'Avaliação', 'ai.strategy': 'Mensagem' }[tipo] || tipo;
+      return { 'instagram.batch': 'Instagram', 'enrich.instagram': 'Instagram', 'apify.start': 'Início da busca', 'apify.poll': 'Consulta da busca', 'apify.import': 'Importação', 'enrich.contacts': 'Contatos do site', diagnose: 'Avaliação', 'ai.strategy': 'Mensagem' }[tipo] || tipo;
     },
     andamento() {
       const r = this.d.rodada;

@@ -23,6 +23,8 @@ final class SuppressionTest extends TestCase
             'fixo' => ['(22) 2500-0103', 'telefone', '2225000103'],
             'DDD 55 não é confundido com o país' => ['(55) 99999-0001', 'telefone', '55999990001'],
             'domínio com URL' => ['https://www.Exemplo.com.br/contato?x=1', 'dominio', 'exemplo.com.br'],
+            '@ do Instagram' => ['@Loja.Exemplo', 'instagram', 'loja.exemplo'],
+            'link do perfil' => ['https://www.instagram.com/Loja_Exemplo/?hl=pt', 'instagram', 'loja_exemplo'],
         ];
     }
 

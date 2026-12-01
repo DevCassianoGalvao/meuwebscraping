@@ -28,7 +28,8 @@ final class EmailRepository
                AND NOT EXISTS (SELECT 1 FROM pipeline p WHERE p.company_id = c.id AND p.etapa IN ('respondeu', 'reuniao', 'proposta', 'ganho', 'perdido'))
                AND NOT EXISTS (SELECT 1 FROM suppression x WHERE (x.tipo = 'email' AND x.valor = LOWER(c.email))
                     OR (x.tipo = 'telefone' AND (x.valor = c.telefone_normalizado OR x.valor = c.telefone_celular))
-                    OR (x.tipo = 'dominio' AND (x.valor = c.dominio OR x.valor = LOWER(SUBSTRING_INDEX(c.email, '@', -1)))))
+                    OR (x.tipo = 'dominio' AND (x.valor = c.dominio OR x.valor = LOWER(SUBSTRING_INDEX(c.email, '@', -1))))
+                    OR (x.tipo = 'instagram' AND x.valor = c.instagram))
              ORDER BY s.total DESC, c.id"
         );
         $stmt->execute(['hoje' => $today]);

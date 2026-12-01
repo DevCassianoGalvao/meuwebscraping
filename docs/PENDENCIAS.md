@@ -28,8 +28,11 @@ Já existe a base de aprovação de e-mail (`EmailQueue`, `EmailRepository`) e d
 - [ ] Configurações: pesos e limiares do score, preços por módulo, remover chave salva.
 
 ## 4. Fontes por campanha (`campaigns.fontes_json`; `CampaignRunner::sources` já lê)
-- [ ] Migration e interface: Google Maps, CNPJ, Instagram, PageSpeed, e os opcionais TikTok e Biblioteca de Anúncios (desligados por padrão).
-- [ ] Instagram pela Business Discovery da Meta, reserva no scraper da Apify (nunca com login).
+- [x] Escolha de fontes por campanha: Google Maps e Instagram.
+- [x] Busca de perfis no Instagram pelo termo e cidade (Apify).
+- [ ] Incluir na escolha CNPJ, PageSpeed e os opcionais TikTok e Biblioteca de Anúncios (desligados por padrão).
+- [x] Instagram dos leads pela Business Discovery da Meta, reserva no scraper da Apify (nunca com login).
+- [ ] Validar na primeira coleta real quantos perfis a busca por termo e cidade traz.
 - [ ] PageSpeed Insights (sinal `site_fraco`).
 - [ ] CNPJ: radar quinzenal na Apify, dados pela BrasilAPI, e-mail de contador, sinal `empresa_nova`.
 - [ ] TikTok (opcional): vendedores, `vendedor_tiktok_sem_site`.

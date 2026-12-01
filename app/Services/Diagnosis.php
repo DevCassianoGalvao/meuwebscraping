@@ -44,12 +44,15 @@ final class Diagnosis
         $ownSite = $website !== '' && !$this->links->isSocial($website);
         $fromMaps = $company['place_id'] !== null;
 
-        if ($website === '' && ($bioLink === '' || $this->links->isSocial($bioLink)) && $fromMaps) {
-            $add('sem_site', 'Perfil no Google Maps sem site cadastrado'
-                . ($bioLink !== '' ? "; bio do Instagram leva a {$bioLink}" : ''));
+        // Perfil lido de verdade (e não só uma tentativa que falhou).
+        $profileRead = $instagram !== null && ($instagram['seguidores'] ?? null) !== null;
+        $noOwnLink = $bioLink === '' || $this->links->isSocial($bioLink);
+        if ($website === '' && $noOwnLink && ($fromMaps || $profileRead)) {
+            $evidence = $fromMaps ? 'Perfil no Google Maps sem site cadastrado' : 'Perfil do Instagram sem link para um site';
+            $add('sem_site', $evidence . ($bioLink !== '' ? "; bio do Instagram leva a {$bioLink}" : ''));
         }
         if ($website !== '' && !$ownSite) {
-            $add('site_e_rede_social', 'O site cadastrado no Google leva a ' . Link::host($website));
+            $add('site_e_rede_social', ($fromMaps ? 'O site cadastrado no Google leva a ' : 'O link da bio do Instagram leva a ') . Link::host($website));
         }
 
         $tiktok = $social['tiktok'] ?? null;

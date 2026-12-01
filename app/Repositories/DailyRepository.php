@@ -15,6 +15,7 @@ final class DailyRepository
             (x.tipo = 'email' AND x.valor = LOWER(c.email))
             OR (x.tipo = 'telefone' AND (x.valor = c.telefone_normalizado OR x.valor = c.telefone_celular))
             OR (x.tipo = 'dominio' AND x.valor = c.dominio)
+            OR (x.tipo = 'instagram' AND x.valor = c.instagram)
     )";
 
     public function __construct(private readonly PDO $pdo)

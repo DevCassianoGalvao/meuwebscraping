@@ -75,14 +75,16 @@ final class QueueBuilder
      */
     public static function passes(array $company, array $filters): bool
     {
-        // Sem telefone nem e-mail não há como abordar.
-        if (empty($company['telefone_normalizado']) && empty($company['telefone_celular']) && empty($company['email'])) {
+        $fromInstagram = ($company['fonte'] ?? '') === 'instagram';
+        // Sem telefone nem e-mail não há como abordar, salvo pela DM de quem foi achado no Instagram.
+        if (empty($company['telefone_normalizado']) && empty($company['telefone_celular']) && empty($company['email'])
+            && !($fromInstagram && !empty($company['instagram']))) {
             return false;
         }
         if (!empty($filters['so_celular']) && empty($company['telefone_celular'])) {
             return false;
         }
-        if ((int) ($company['avaliacoes'] ?? 0) < (int) ($filters['min_avaliacoes'] ?? 0)) {
+        if (!$fromInstagram && (int) ($company['avaliacoes'] ?? 0) < (int) ($filters['min_avaliacoes'] ?? 0)) {
             return false;
         }
         if (!empty($filters['sem_site']) && array_intersect(self::WEAK_SITE, explode(',', (string) $company['sinais'])) === []) {

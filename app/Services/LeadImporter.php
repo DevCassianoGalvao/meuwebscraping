@@ -54,6 +54,10 @@ final class LeadImporter
             }
         }
 
+        if (!empty($data['instagram'])) {
+            $keys[] = ['tipo' => 'instagram', 'valor' => mb_strtolower((string) $data['instagram'])];
+        }
+
         return $keys;
     }
 }

@@ -71,7 +71,7 @@ final class TodayController extends Controller
             'email' => $company['email'],
             'nota' => $company['nota'] === null ? null : (float) $company['nota'],
             'avaliacoes' => $company['avaliacoes'],
-            'fonte' => $company['fonte'] === 'google_maps' ? 'Google Maps' : $company['fonte'],
+            'fonte' => ['google_maps' => 'Google Maps', 'instagram' => 'Instagram'][$company['fonte']] ?? $company['fonte'],
             // Só links http(s): o endereço vem de fora.
             'maps_url' => self::safeUrl($company['maps_url']),
             'site' => self::safeUrl($company['website']),

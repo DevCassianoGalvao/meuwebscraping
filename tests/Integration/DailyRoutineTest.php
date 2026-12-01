@@ -83,7 +83,7 @@ final class DailyRoutineTest extends TestCase
         ]);
         $this->campaign = $this->c->get(Campaigns::class)->save([
             'nome' => 'Dentistas', 'termos' => 'dentista', 'cidade' => 'Nova Friburgo', 'uf' => 'RJ',
-            'nota_minima' => 20, 'leads_por_dia' => 1, 'dias' => [1, 2, 3, 4, 5], 'ativa' => true,
+            'nota_minima' => 20, 'leads_por_dia' => 1, 'dias' => [1, 2, 3, 4, 5], 'ativa' => true, 'fontes' => ['maps'],
         ]);
         // A fila usa a data real do banco; a rotina recebe o horário simulado numa segunda-feira.
         $this->monday = (new DateTimeImmutable('next monday'))->format('Y-m-d');

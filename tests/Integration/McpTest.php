@@ -64,7 +64,7 @@ final class McpTest extends TestCase
         $this->c->set(ApifyBudget::class, static fn (Container $c) => new ApifyBudget($c->get(ApifyApi::class), $c->get(SpendLedger::class), $c->get(SettingsCards::class)));
 
         $this->campaign = $this->c->get(Campaigns::class)->save(['nome' => 'Dentistas', 'termos' => 'dentista', 'cidade' => 'Nova Friburgo',
-            'uf' => 'RJ', 'nota_minima' => 20, 'ativa' => true]);
+            'uf' => 'RJ', 'nota_minima' => 20, 'ativa' => true, 'fontes' => ['maps']]);
         $this->c->get(CampaignRunner::class)->run($this->campaign);
         for ($i = 0; $i < 8; $i++) {
             $this->pdo->exec("UPDATE jobs SET executar_em = NOW() WHERE status = 'pendente'");

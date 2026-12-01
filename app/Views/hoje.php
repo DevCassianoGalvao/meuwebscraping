@@ -113,7 +113,9 @@
 
                 <div class="mt-3 grid grid-cols-2 gap-2 sm:flex">
                     <a x-show="l.numero && !l.aberto" class="btn btn-whats sm:min-w-36" target="_blank" rel="noopener noreferrer" :href="wa(l.numero, l.whatsapp)" @click="abriu(l)"><i x-icon="'message-circle'"></i> WhatsApp</a>
-                    <button type="button" class="btn btn-primary sm:min-w-36" x-show="l.aberto || !l.numero" @click="enviei(l)" :disabled="!l.numero"><i x-icon="'check'"></i> <span x-text="l.numero ? 'Enviei' : 'Sem telefone'"></span></button>
+                    <button type="button" class="btn btn-whats sm:min-w-36" x-show="!l.numero && l.instagram" @click="gerarDm(l.id)"><i x-icon="'sparkles'"></i> <span x-text="l.dm ? 'Nova DM' : 'Gerar DM'"></span></button>
+                    <a class="btn btn-ghost sm:min-w-36" x-show="!l.numero && l.instagram" target="_blank" rel="noopener noreferrer" :href="perfil(l.instagram)"><i x-icon="'at-sign'"></i> Ver perfil</a>
+                    <button type="button" class="btn btn-primary sm:min-w-36" x-show="l.aberto || !l.numero" @click="enviei(l)" :disabled="!l.numero && !l.instagram"><i x-icon="'check'"></i> <span x-text="l.numero ? 'Enviei' : (l.instagram ? 'Enviei a DM' : 'Sem telefone')"></span></button>
                     <button type="button" class="btn btn-ghost" disabled title="O envio de e-mail entra na próxima etapa"><i x-icon="'mail'"></i> <span x-text="l.email ? 'E-mail em breve' : 'Sem e-mail'"></span></button>
                     <a x-show="l.numero && l.aberto" class="btn btn-quiet col-span-2" target="_blank" rel="noopener noreferrer" :href="wa(l.numero, l.whatsapp)">Abrir de novo</a>
                 </div>

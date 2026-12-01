@@ -56,17 +56,20 @@ final class LeadActions
             return; // clique repetido
         }
         $strategy = $this->daily->latestStrategy($id);
+        $phone = (string) ($company['telefone_celular'] ?: $company['telefone_normalizado']);
+        // Sem telefone, o contato foi pela DM do Instagram (enviada por você).
+        $channel = $phone === '' && !empty($company['instagram']) ? 'instagram_dm' : 'whatsapp';
         $this->daily->recordSent(
             $id,
             $strategy === null ? null : (int) $strategy['id'],
-            'whatsapp',
-            (string) ($company['telefone_celular'] ?: $company['telefone_normalizado']),
-            (string) ($strategy['whatsapp'] ?? ''),
+            $channel,
+            $channel === 'whatsapp' ? $phone : (string) $company['instagram'],
+            (string) ($strategy[$channel === 'whatsapp' ? 'whatsapp' : 'dm'] ?? ''),
         );
         $next = (new DateTimeImmutable('+' . self::FIRST_FOLLOW_UP_DAYS . ' days'))->format('Y-m-d 09:00:00');
         $this->daily->setPipeline($id, 'abordado', $next);
         $this->daily->setStatus($id, 'abordado');
-        $this->daily->event($id, 'enviei', ['canal' => 'whatsapp']);
+        $this->daily->event($id, 'enviei', ['canal' => $channel]);
     }
 
     /** Botão "Abrir DM": só registra; o envio é seu, no Instagram. */
@@ -91,6 +94,7 @@ final class LeadActions
         $status = $this->daily->entry($id)['status'] ?? null;
         if ($status === 'abordado') {
             $this->daily->removeSentToday($id, 'whatsapp');
+            $this->daily->removeSentToday($id, 'instagram_dm');
             if (($this->daily->pipeline($id)['etapa'] ?? null) === 'abordado') {
                 $this->daily->setPipeline($id, 'novo', null);
             }
@@ -149,6 +153,7 @@ final class LeadActions
         $company = $this->require($id);
         $values = array_unique(array_filter([
             $company['email'], $company['telefone_celular'], $company['telefone_normalizado'], $company['dominio'],
+            empty($company['instagram']) ? null : '@' . $company['instagram'],
         ]));
         foreach ($values as $value) {
             if (Suppression::normalize((string) $value) !== null) {

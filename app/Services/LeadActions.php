@@ -90,7 +90,7 @@ final class LeadActions
             };
             $this->daily->setPipeline($id, 'abordado', $next);
         }
-        if ($this->daily->entry($id) !== null && ($this->daily->entry($id)['status'] ?? '') === 'pendente') {
+        if ($this->daily->entry($id) !== null && in_array($this->daily->entry($id)['status'] ?? '', ['pendente', 'guardado'], true)) {
             $this->daily->setStatus($id, 'abordado');
         }
         $this->daily->event($id, $followUpDay === null ? 'enviei' : 'followup', ['canal' => $channel] + ($followUpDay === null ? [] : ['dia' => $followUpDay]));
@@ -161,13 +161,43 @@ final class LeadActions
     public function queueToday(int $id): bool
     {
         $this->require($id);
-        if ($this->daily->entry($id) !== null || $this->daily->isSuppressed($id) || $this->daily->firstContact($id) !== null) {
+        $status = $this->daily->entry($id)['status'] ?? null;
+        if (in_array($status, ['pendente', 'abordado'], true) || $this->daily->isSuppressed($id) || $this->daily->firstContact($id) !== null) {
             return false;
         }
-        $this->daily->enqueue($id, null, date('Y-m-d'));
+        // Guardado ou descartado volta; quem nunca passou pela fila entra.
+        if ($status === null) {
+            $this->daily->enqueue($id, null, date('Y-m-d'));
+        } else {
+            $this->daily->restoreOne($id, date('Y-m-d'));
+        }
         $this->daily->event($id, 'fila');
 
         return true;
+    }
+
+    /** Tira da fila sem descartar: o lead fica guardado até você trazer de volta. */
+    public function park(int $id): bool
+    {
+        $this->require($id);
+        if (($this->daily->entry($id)['status'] ?? null) !== 'pendente') {
+            return false;
+        }
+        $this->daily->setStatus($id, 'guardado');
+        $this->daily->event($id, 'guardado');
+
+        return true;
+    }
+
+    /** @return int quantos voltaram para a fila de hoje */
+    public function restoreCampaign(int $campaignId): int
+    {
+        $count = $this->daily->restoreParked($campaignId, date('Y-m-d'));
+        if ($count > 0) {
+            $this->audit->add('painel', 'fila.trazer', ['campanha' => $campaignId, 'leads' => $count], 'ok');
+        }
+
+        return $count;
     }
 
     public function changeStage(int $id, string $stage, ?string $nextDate, ?string $notes): void

@@ -22,7 +22,7 @@ final class EmailRepository
              JOIN companies c ON c.id = q.company_id
              LEFT JOIN scores s ON s.company_id = c.id
              JOIN strategies t ON t.id = (SELECT MAX(id) FROM strategies WHERE company_id = c.id)
-             WHERE q.status <> 'descartado' AND q.fila_data <= :hoje AND c.email IS NOT NULL
+             WHERE q.status NOT IN ('descartado', 'guardado') AND q.fila_data <= :hoje AND c.email IS NOT NULL
                AND t.email_assunto <> '' AND t.email_corpo <> ''
                AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.company_id = c.id AND o.canal = 'email')
                AND NOT EXISTS (SELECT 1 FROM pipeline p WHERE p.company_id = c.id AND p.etapa IN ('respondeu', 'reuniao', 'proposta', 'ganho', 'perdido'))

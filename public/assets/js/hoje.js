@@ -10,6 +10,8 @@ document.addEventListener('alpine:init', () => {
     saindo: null,
     abaFila: 'fila',
     filtroEscrita: 'todos',
+    filtroCampanha: '',
+    marcados: [],
     opcoesEscrita: [['todos', 'Todos'], ['template', 'Falta o Claude'], ['sem', 'Sem mensagem'], ['mcp', 'Escritos pelo Claude'], ['api', 'Pela API']],
 
     init() {
@@ -22,12 +24,48 @@ document.addEventListener('alpine:init', () => {
     aplicar(data) { if (data && data.leads) this.d = data; },
     naFila(id) { return this.d.leads.find((l) => l.id === id) || null; },
 
+    get daCampanha() {
+      const c = this.filtroCampanha;
+      // Campanha que saiu da fila: volta a mostrar todas.
+      if (c === '' || !this.d.leads.some((l) => String(l.campanha) === c)) return this.d.leads;
+      return this.d.leads.filter((l) => String(l.campanha) === c);
+    },
     get filtrados() {
       const f = this.filtroEscrita;
-      return f === 'todos' ? this.d.leads : this.d.leads.filter((l) => (l.escrita_por || 'sem') === f);
+      return f === 'todos' ? this.daCampanha : this.daCampanha.filter((l) => (l.escrita_por || 'sem') === f);
+    },
+    /* Só vale o que está marcado e aparecendo. */
+    get selecao() { return this.filtrados.map((l) => l.id).filter((id) => this.marcados.includes(id)); },
+    marcar(id) { this.marcados = this.marcados.includes(id) ? this.marcados.filter((x) => x !== id) : [...this.marcados, id]; },
+    marcarTodos(sim) { this.marcados = sim ? this.filtrados.map((l) => l.id) : []; },
+
+    async emLote(acao) {
+      const ids = this.selecao;
+      const n = ids.length;
+      const pergunta = acao === 'guardar'
+        ? 'Tirar ' + n + ' lead(s) da fila? Eles ficam guardados e você traz de volta quando quiser.'
+        : 'Marcar ' + n + ' lead(s) como já enviados? Use só para quem recebeu a mensagem.';
+      if (!n || !confirm(pergunta)) return;
+      try {
+        const r = await window.api('/hoje/fila', { acao, ids });
+        this.d = r.estado;
+        this.marcados = [];
+        window.toast(r.feitos + ' lead(s) ' + (acao === 'guardar' ? 'guardado(s).' : 'marcado(s) como enviado(s).'));
+      } catch (e) {
+        window.toast(e.message);
+      }
+    },
+    async trazer(g) {
+      try {
+        const r = await window.api('/hoje/trazer', { campanha: g.campanha });
+        this.d = r.estado;
+        window.toast(r.feitos + ' lead(s) de volta à fila.');
+      } catch (e) {
+        window.toast(e.message);
+      }
     },
     get visiveis() { return this.filtrados.slice(0, this.limite); },
-    contarEscrita(f) { return f === 'todos' ? this.d.leads.length : this.d.leads.filter((l) => (l.escrita_por || 'sem') === f).length; },
+    contarEscrita(f) { return f === 'todos' ? this.daCampanha.length : this.daCampanha.filter((l) => (l.escrita_por || 'sem') === f).length; },
     nomeEscrita(p) { return { mcp: 'Claude', api: 'API', template: 'Texto do modelo' }[p] || 'Sem mensagem'; },
     get saudacao() {
       const h = new Date().getHours();

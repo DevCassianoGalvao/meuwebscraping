@@ -40,6 +40,8 @@ return static function (Router $r): void {
 
     $r->get('/', [TodayController::class, 'index'], $auth);
     $r->get('/hoje/estado', [TodayController::class, 'refresh'], $auth);
+    $r->post('/hoje/fila', [TodayController::class, 'queueBatch'], $auth);
+    $r->post('/hoje/trazer', [TodayController::class, 'queueRestore'], $auth);
     // Leads: as rotas fixas vêm antes de /leads/{id}.
     $r->get('/leads', [LeadsController::class, 'index'], $auth);
     $r->get('/leads/lista', [LeadsController::class, 'search'], $auth);

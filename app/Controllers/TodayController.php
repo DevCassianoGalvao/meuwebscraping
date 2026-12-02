@@ -201,6 +201,39 @@ final class TodayController extends Controller
         return $this->act($params, static fn (LeadActions $a, int $id) => $a->skipFollowUp($id, (int) $request->input('dia', 0)));
     }
 
+    /** Várias de uma vez: guardar (sai da fila, volta depois) ou marcar como enviadas. */
+    public function queueBatch(Request $request): Response
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array) $request->input('ids', []))))), 0, 500);
+        $action = (string) $request->input('acao', '');
+        if ($ids === [] || !in_array($action, ['guardar', 'enviadas'], true)) {
+            return Response::json(['erro' => 'Selecione os leads.'], 422);
+        }
+        $actions = $this->container->get(LeadActions::class);
+        $done = 0;
+        foreach ($ids as $id) {
+            try {
+                if ($action === 'guardar') {
+                    $done += $actions->park($id) ? 1 : 0;
+                } else {
+                    $actions->markSent($id);
+                    $done++;
+                }
+            } catch (ValidationException) {
+                // sem telefone ou suprimido: continua na fila
+            }
+        }
+
+        return Response::json(['feitos' => $done, 'estado' => $this->state()]);
+    }
+
+    public function queueRestore(Request $request): Response
+    {
+        $done = $this->container->get(LeadActions::class)->restoreCampaign((int) $request->input('campanha', 0));
+
+        return Response::json(['feitos' => $done, 'estado' => $this->state()]);
+    }
+
     /** @param array<string,string> $params */
     public function discard(Request $request, array $params): Response
     {
@@ -335,7 +368,15 @@ final class TodayController extends Controller
         $active = array_values(array_filter($all, static fn (array $c) => $c['status'] === 'ativa'));
         $todays = array_filter($active, static fn (array $c) => in_array(date('N'), explode(',', $c['dias_semana']), true));
 
+        $names = array_column($all, 'nome', 'id');
+        $label = static fn (int $id) => $names[$id] ?? 'Colocados à mão';
+
         return [
+            'guardados' => array_map(static fn (array $g) => $g + ['nome' => $label($g['campanha'])], $daily->parked()),
+            'campanhas_fila' => array_values(array_map(
+                static fn (int $id) => ['id' => $id, 'nome' => $label($id)],
+                array_unique(array_map(static fn (array $r) => (int) $r['campaign_id'], $rows)),
+            )),
             'nome' => explode(' ', trim((string) $cards->value('perfil', 'nome')))[0],
             'campanhas_hoje' => array_values(array_column($todays, 'nome')),
             'tem_campanha_ativa' => $active !== [],
@@ -350,6 +391,7 @@ final class TodayController extends Controller
             'email_modo' => $this->container->get(EmailQueue::class)->mode(),
             'followups' => $this->container->get(FollowUps::class)->due($today),
             'leads' => array_map(static fn (array $r) => [
+                'campanha' => (int) $r['campaign_id'],
                 'escrita_por' => $r['provider'],
                 // Só interessa se o texto atual não é do Claude.
                 'recusa' => $r['provider'] === 'mcp' ? null : ($refusals[(int) $r['id']] ?? null),

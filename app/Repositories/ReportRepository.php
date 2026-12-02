@@ -69,6 +69,7 @@ final class ReportRepository
             'sem_mensagem' => 'NOT EXISTS (SELECT 1 FROM strategies t WHERE t.company_id = c.id)',
             'fora_da_fila' => 'NOT EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id)',
             'na_fila' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'pendente')",
+            'guardado' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'guardado')",
             'descartado' => "EXISTS (SELECT 1 FROM daily_queue q WHERE q.company_id = c.id AND q.status = 'descartado')",
             'contatado' => 'EXISTS (SELECT 1 FROM outreach o WHERE o.company_id = c.id)',
             'texto_modelo' => "(SELECT t.provider FROM strategies t WHERE t.company_id = c.id ORDER BY t.versao DESC LIMIT 1) = 'template'",

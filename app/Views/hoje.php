@@ -76,6 +76,20 @@
         <h2 class="section-title !mb-0">Fila do dia</h2>
         <span class="hidden items-center gap-1.5 text-xs text-muted lg:flex"><i x-icon="'keyboard'"></i> J K navegar · Enter ficha · W WhatsApp · D DM</span>
     </div>
+    <div x-show="d.leads.length" class="card mb-3 flex flex-wrap items-center gap-2 p-3">
+        <label class="label !flex-row items-center gap-2" x-show="d.campanhas_fila.length > 1"><span class="sr-only">Campanha</span>
+            <select class="input !min-h-9 !w-auto !py-1" x-model="filtroCampanha" @change="marcados = []; limite = 30" aria-label="Filtrar por campanha">
+                <option value="">Todas as campanhas</option>
+                <template x-for="c in d.campanhas_fila" :key="c.id"><option :value="String(c.id)" x-text="c.nome"></option></template>
+            </select>
+        </label>
+        <label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" class="check" :checked="selecao.length > 0 && selecao.length === filtrados.length" @change="marcarTodos($event.target.checked)"> Marcar todos</label>
+        <span class="text-sm text-muted tabular-nums" x-show="selecao.length" x-text="selecao.length + ' marcado(s)'"></span>
+        <div class="ml-auto flex flex-wrap gap-2">
+            <button type="button" class="btn btn-ghost !min-h-9" :disabled="!selecao.length" @click="emLote('guardar')"><i x-icon="'inbox'"></i> Guardar para depois</button>
+            <button type="button" class="btn btn-quiet !min-h-9" :disabled="!selecao.length" @click="emLote('enviadas')"><i x-icon="'check'"></i> Já enviei</button>
+        </div>
+    </div>
     <label x-show="d.leads.length" data-opcao="whatsapp-web" class="mb-2 flex min-h-9 items-center gap-2 text-[13px] text-muted">
         <input type="checkbox" class="check" :checked="waWeb" @change="trocarWaWeb()"> Abrir no WhatsApp Web, sempre na mesma aba (sem a tela "Abrir app")
     </label>
@@ -109,6 +123,7 @@
             <li class="card relative p-4 transition-all duration-300" :id="'card-' + l.id" :data-lead="l.id" :data-escrita="l.escrita_por || 'sem'" :data-revisar="l.confianca !== null && l.confianca < 0.6 ? '1' : '0'"
                 :class="[foco === i && '!border-accent-light/60', saindo === l.id && 'translate-x-24 opacity-0']" @click="foco = i">
                 <div class="flex items-start gap-3">
+                    <input type="checkbox" class="check mt-2" :checked="marcados.includes(l.id)" @change="marcar(l.id)" :aria-label="'Marcar ' + l.nome">
                     <span class="badge mt-0.5 size-8 justify-center !px-0 text-sm" :class="corFaixa(l.faixa)" :title="'Faixa ' + l.faixa" x-text="l.faixa"></span>
                     <div class="min-w-0 flex-1">
                         <button type="button" class="block max-w-full text-left font-semibold break-words hover:text-accent-light" @click="abrir(l.id)" x-text="l.nome"></button>
@@ -176,6 +191,18 @@
     <div x-show="filtrados.length > limite" class="mt-4 text-center">
         <button type="button" class="btn btn-quiet" @click="limite = filtrados.length">Ver todos (<span x-text="filtrados.length"></span>)</button>
     </div>
+
+    <section x-show="d.guardados.length" class="mt-8">
+        <h2 class="section-title">Guardados para depois</h2>
+        <ul class="divide-y divide-line rounded-xl border border-line">
+            <template x-for="g in d.guardados" :key="g.campanha">
+                <li class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                    <span><b x-text="g.nome"></b> <span class="text-muted tabular-nums" x-text="'· ' + g.total + ' lead(s)'"></span></span>
+                    <button type="button" class="btn btn-ghost !min-h-9" @click="trazer(g)"><i x-icon="'repeat'"></i> Trazer de volta</button>
+                </li>
+            </template>
+        </ul>
+    </section>
 
     <?php require __DIR__ . '/partials/ficha.php'; ?>
 </div>

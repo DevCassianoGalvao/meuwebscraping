@@ -68,7 +68,7 @@
         nota: 'Anotação', email_aprovado: 'E-mail aprovado para envio', email_cancelado: 'E-mail retirado da fila', email_aberto: 'E-mail aberto no Gmail',
         email_enviado: 'E-mail enviado', email_erro: 'E-mail não saiu', dm_aberta: 'DM copiada e perfil aberto', whatsapp_aberto: 'WhatsApp aberto',
         enviei: 'Mensagem marcada como enviada', followup: 'Follow-up enviado', followup_pulado: 'Follow-up pulado', descartado: 'Descartado',
-        desfeito: 'Ação desfeita', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar', fila: 'Colocado na fila do dia',
+        desfeito: 'Ação desfeita', guardado: 'Guardado para depois', respondeu: 'Respondeu', nao_contatar: 'Marcado como não contatar', fila: 'Colocado na fila do dia',
       };
       if (h.tipo === 'etapa_alterada') return 'Etapa: ' + this.etapa(h.dados.de) + ' → ' + this.etapa(h.dados.para);
       if (h.tipo === 'followup') return 'Follow-up do dia ' + h.dados.dia + ' enviado';

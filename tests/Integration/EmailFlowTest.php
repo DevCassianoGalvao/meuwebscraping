@@ -190,6 +190,28 @@ final class EmailFlowTest extends TestCase
         $this->c->get(EmailQueue::class)->gmailUrl($a, 7);
     }
 
+    public function test_guardar_a_fila_e_trazer_de_volta_por_campanha(): void
+    {
+        $actions = $this->c->get(LeadActions::class);
+        $daily = $this->c->get(DailyRepository::class);
+        $today = date('Y-m-d');
+        [$a, $b] = $this->leads;
+        $campaign = (int) $this->pdo->query('SELECT campaign_id FROM daily_queue LIMIT 1')->fetchColumn();
+        $total = count($daily->queue($today));
+
+        self::assertTrue($actions->park($a));
+        self::assertTrue($actions->park($b));
+        self::assertFalse($actions->park($b), 'já guardado');
+        self::assertCount($total - 2, $daily->queue($today));
+        self::assertSame([['campanha' => $campaign, 'total' => 2]], $daily->parked());
+        self::assertSame($total - 2, $daily->stats($today)['na_fila']);
+
+        self::assertTrue($actions->queueToday($a), 'volta um pela tela Leads');
+        self::assertSame(1, $actions->restoreCampaign($campaign), 'volta o resto pela campanha');
+        self::assertCount($total, $daily->queue($today));
+        self::assertSame([], $daily->parked());
+    }
+
     /** @return list<array<string,mixed>> */
     private function dueFor(FollowUps $follow, int $id): array
     {

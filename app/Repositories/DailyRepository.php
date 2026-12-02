@@ -71,7 +71,7 @@ final class DailyRepository
         return $this->all(
             'SELECT c.id, c.nome, c.segmento, c.bairro, c.cidade, c.uf, c.nota, c.avaliacoes, c.telefone, c.telefone_celular,
                     c.telefone_normalizado, c.email, c.instagram, c.website,
-                    q.fila_data, q.whatsapp_aberto_em, c.id AS company_id, s.total, s.faixa, y.oferta_principal AS oferta,
+                    q.fila_data, q.whatsapp_aberto_em, q.campaign_id, c.id AS company_id, s.total, s.faixa, y.oferta_principal AS oferta,
                     t.id AS strategy_id, t.whatsapp, t.dm, t.confianca, t.provider, t.oferta_principal AS oferta_estrategia
              FROM daily_queue q
              JOIN companies c ON c.id = q.company_id
@@ -81,6 +81,38 @@ final class DailyRepository
              WHERE q.status = :status AND q.fila_data <= :hoje AND ' . self::NOT_SUPPRESSED . '
              ORDER BY (q.fila_data < :hoje2) DESC, s.total DESC, c.id',
             ['status' => 'pendente', 'hoje' => $today, 'hoje2' => $today],
+        );
+    }
+
+    /**
+     * Tirados da fila para depois, por campanha.
+     *
+     * @return list<array{campanha:int, total:int}> campanha 0 = colocados à mão
+     */
+    public function parked(): array
+    {
+        return array_map(
+            static fn (array $r) => ['campanha' => (int) $r['campanha'], 'total' => (int) $r['total']],
+            $this->all("SELECT COALESCE(campaign_id, 0) AS campanha, COUNT(*) AS total FROM daily_queue WHERE status = 'guardado' GROUP BY COALESCE(campaign_id, 0)", []),
+        );
+    }
+
+    /** Traz de volta os guardados de uma campanha, como fila de hoje. */
+    public function restoreParked(int $campaignId, string $today): int
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE daily_queue SET status = 'pendente', fila_data = :d, resolvido_em = NULL WHERE status = 'guardado' AND COALESCE(campaign_id, 0) = :c"
+        );
+        $stmt->execute(['d' => $today, 'c' => $campaignId]);
+
+        return $stmt->rowCount();
+    }
+
+    public function restoreOne(int $companyId, string $today): void
+    {
+        $this->execute(
+            "UPDATE daily_queue SET status = 'pendente', fila_data = :d, resolvido_em = NULL, whatsapp_aberto_em = NULL WHERE company_id = :e",
+            ['d' => $today, 'e' => $companyId],
         );
     }
 
@@ -386,7 +418,7 @@ final class DailyRepository
         $day = $this->one(
             "SELECT COUNT(*) AS na_fila, COALESCE(SUM(s.faixa = 'A'), 0) AS faixa_a
              FROM daily_queue q LEFT JOIN scores s ON s.company_id = q.company_id
-             WHERE (q.status = 'pendente' AND q.fila_data <= :a) OR q.fila_data = :b OR q.resolvido_em >= :c",
+             WHERE q.status <> 'guardado' AND ((q.status = 'pendente' AND q.fila_data <= :a) OR q.fila_data = :b OR q.resolvido_em >= :c)",
             ['a' => $today, 'b' => $today, 'c' => $today],
         );
 

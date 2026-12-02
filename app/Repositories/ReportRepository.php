@@ -117,43 +117,6 @@ final class ReportRepository
         )->fetchAll(PDO::FETCH_COLUMN);
     }
 
-    /**
-     * Quadro do funil: leads por etapa (sem "novo", que é a base toda).
-     *
-     * @return array<string, list<array<string,mixed>>>
-     */
-    public function board(int $perStage = 100): array
-    {
-        $stmt = $this->pdo->prepare(
-            "SELECT c.id, c.nome, c.bairro, c.cidade, c.telefone_celular, c.telefone_normalizado, c.email, c.instagram, s.faixa, s.total,
-                    p.etapa, p.proxima_acao_em, p.notas, p.updated_at,
-                    (SELECT o.canal FROM outreach o WHERE o.company_id = c.id AND o.status IN ('enviado', 'respondeu') ORDER BY o.id DESC LIMIT 1) AS ultimo_canal,
-                    (SELECT COUNT(*) FROM outreach o WHERE o.company_id = c.id AND o.status IN ('enviado', 'respondeu')) AS toques
-             FROM pipeline p JOIN companies c ON c.id = p.company_id LEFT JOIN scores s ON s.company_id = c.id
-             WHERE p.etapa = :etapa AND c.anonimizado_em IS NULL
-             ORDER BY (p.proxima_acao_em IS NULL), p.proxima_acao_em, p.updated_at DESC LIMIT :limite"
-        );
-        $board = [];
-        foreach (['abordado', 'respondeu', 'reuniao', 'proposta', 'ganho', 'perdido'] as $stage) {
-            $stmt->bindValue('etapa', $stage);
-            $stmt->bindValue('limite', $perStage, PDO::PARAM_INT);
-            $stmt->execute();
-            $board[$stage] = $stmt->fetchAll();
-        }
-
-        return $board;
-    }
-
-    /** @return array<string,int> quantos leads em cada etapa */
-    public function stageCounts(): array
-    {
-        $rows = $this->pdo->query(
-            'SELECT p.etapa, COUNT(*) AS total FROM pipeline p JOIN companies c ON c.id = p.company_id WHERE c.anonimizado_em IS NULL GROUP BY p.etapa'
-        )->fetchAll();
-
-        return array_map('intval', array_column($rows, 'total', 'etapa'));
-    }
-
     /** @return list<array<string,mixed>> quem precisa de retorno até hoje */
     public function followUps(string $today): array
     {

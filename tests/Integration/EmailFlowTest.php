@@ -180,10 +180,11 @@ final class EmailFlowTest extends TestCase
 
         $actions->markSent($a);
         $actions->changeStage($a, 'reuniao', '2027-01-10', 'gostou');
-        $board = $reports->board();
-        self::assertSame([$a], array_map('intval', array_column($board['reuniao'], 'id')));
-        self::assertSame(1, $reports->stageCounts()['reuniao']);
         self::assertSame(1, $reports->metrics('canal', 30)[0]['abordados']);
+
+        $actions->close($a);
+        self::assertSame(['perdido', null], [$this->c->get(DailyRepository::class)->pipeline($a)['etapa'], $this->c->get(DailyRepository::class)->pipeline($a)['proxima_acao_em']]);
+        self::assertSame('gostou', $this->c->get(DailyRepository::class)->pipeline($a)['notas']);
 
         // Quem respondeu (ou avançou) não recebe follow-up por e-mail.
         $this->expectException(ValidationException::class);

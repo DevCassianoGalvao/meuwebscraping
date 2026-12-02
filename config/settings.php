@@ -108,7 +108,7 @@ return [
         'campos' => [
             'grupo_leads' => $switch('Leads', 'Ler fila, buscar e ver fichas'),
             'grupo_mensagens' => $switch('Mensagens', 'Escrever rascunhos e DMs pedidas'),
-            'grupo_pipeline' => $switch('Pipeline', 'Mudar etapa, anotar, descartar'),
+            'grupo_pipeline' => $switch('Funil', 'Mudar etapa, anotar, descartar'),
             'grupo_campanhas' => $switch('Campanhas', 'Criar, editar e rodar'),
             'grupo_playbooks' => $switch('Playbooks', 'Ler e editar estratégias'),
             'grupo_analise' => $switch('Análise', 'Métricas, gastos e status'),

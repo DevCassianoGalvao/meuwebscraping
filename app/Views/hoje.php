@@ -65,6 +65,7 @@
                         <span x-show="f.na_fila_email" class="badge badge-ok self-center">Na fila de envio</span>
                         <button type="button" class="btn btn-primary" x-show="f.tipo === 'followup' && (f.aberto || !(f.canal === 'email' && d.email_modo === 'smtp')) && !f.na_fila_email" @click="followupEnviado(f)"><i x-icon="'check'"></i> Enviei</button>
                         <button type="button" class="btn btn-quiet" x-show="f.tipo === 'followup'" @click="followupPular(f)">Pular</button>
+                        <button type="button" class="btn btn-quiet !text-danger" @click="encerrar(f)">Encerrar</button>
                         <button type="button" class="btn btn-quiet" x-show="f.tipo === 'retorno'" @click="abrir(f.id)">Abrir ficha</button>
                     </div>
                 </li>

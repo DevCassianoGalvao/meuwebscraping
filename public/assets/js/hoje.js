@@ -130,6 +130,10 @@ document.addEventListener('alpine:init', () => {
         window.toast('Follow-up registrado.');
       }
     },
+    async encerrar(f) {
+      if (!confirm('Encerrar o contato com ' + f.nome + '? Sai dos follow-ups. Dá para reabrir mudando a etapa na ficha.')) return;
+      if (await this.chamar('/leads/' + f.id + '/encerrar', {})) window.toast('Contato encerrado.');
+    },
     async followupPular(f) {
       if (await this.chamar('/leads/' + f.id + '/followup/pular', { dia: f.dia })) window.toast('Follow-up pulado.');
     },

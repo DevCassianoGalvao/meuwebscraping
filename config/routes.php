@@ -7,7 +7,6 @@ use App\Controllers\CampaignController;
 use App\Controllers\OAuthController;
 use App\Controllers\OnboardingController;
 use App\Controllers\LeadsController;
-use App\Controllers\PipelineController;
 use App\Controllers\SettingsController;
 use App\Controllers\TodayController;
 use App\Core\Router;
@@ -57,6 +56,7 @@ return static function (Router $r): void {
     $r->post('/leads/{id}/mensagens', [TodayController::class, 'messages'], $auth);
     $r->post('/leads/{id}/whatsapp', [TodayController::class, 'openWhatsApp'], $auth);
     $r->post('/leads/{id}/enviei', [TodayController::class, 'sent'], $auth);
+    $r->post('/leads/{id}/encerrar', [TodayController::class, 'close'], $auth);
     $r->post('/leads/{id}/descartar', [TodayController::class, 'discard'], $auth);
     $r->post('/leads/{id}/desfazer', [TodayController::class, 'undo'], $auth);
     $r->post('/leads/{id}/etapa', [TodayController::class, 'stage'], $auth);
@@ -75,10 +75,6 @@ return static function (Router $r): void {
     $r->post('/campanhas/rodada/fechar', [CampaignController::class, 'closeRun'], $auth);
     $r->post('/campanhas/{id}/duplicar', [CampaignController::class, 'duplicate'], $auth);
     $r->post('/campanhas/{id}/recomecar', [CampaignController::class, 'reset'], $auth);
-    $r->get('/pipeline', [PipelineController::class, 'index'], $auth);
-    $r->get('/pipeline/estado', [PipelineController::class, 'refresh'], $auth);
-    $r->post('/pipeline/mover', [PipelineController::class, 'move'], $auth);
-    $r->post('/pipeline/emails/aprovar', [PipelineController::class, 'approveEmails'], $auth);
     $r->get('/configuracoes', [SettingsController::class, 'index'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}', [SettingsController::class, 'save'], $auth);
     $r->post('/configuracoes/cartoes/{cartao}/testar', [SettingsController::class, 'test'], $auth);

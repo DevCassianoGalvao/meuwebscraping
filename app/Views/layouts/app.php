@@ -3,7 +3,6 @@ $menu = [
     'hoje' => ['Hoje', 'Hoje', 'sun', '/'],
     'leads' => ['Leads', 'Leads', 'users', '/leads'],
     'campanhas' => ['Campanhas', 'Campanhas', 'megaphone', '/campanhas'],
-    'pipeline' => ['Pipeline', 'Pipeline', 'kanban', '/pipeline'],
     'configuracoes' => ['Configurações', 'Ajustes', 'settings', '/configuracoes'],
 ];
 $ativo ??= '';
@@ -18,7 +17,7 @@ $ativo ??= '';
     <a href="<?= e(url('/')) ?>" class="mb-6 hidden items-center gap-2.5 px-2 font-semibold md:flex">
         <img src="<?= e(asset('favicon.svg')) ?>" alt="" class="size-8 rounded-lg">Meu Web Scraping
     </a>
-    <nav class="grid grid-cols-5 gap-1 p-1 md:grid-cols-1 md:p-0" aria-label="Menu principal">
+    <nav class="grid grid-cols-4 gap-1 p-1 md:grid-cols-1 md:p-0" aria-label="Menu principal">
         <?php foreach ($menu as $key => [$label, $short, $icon, $href]): $on = $ativo === $key; ?>
             <a href="<?= e(url($href)) ?>"<?= $on ? ' aria-current="page"' : '' ?>
                class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-medium md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm <?= $on ? 'bg-accent/18 text-txt' : 'text-muted hover:bg-white/5 hover:text-txt' ?>">

@@ -235,6 +235,12 @@ final class TodayController extends Controller
     }
 
     /** @param array<string,string> $params */
+    public function close(Request $request, array $params): Response
+    {
+        return $this->act($params, static fn (LeadActions $a, int $id) => $a->close($id));
+    }
+
+    /** @param array<string,string> $params */
     public function discard(Request $request, array $params): Response
     {
         return $this->act($params, static fn (LeadActions $a, int $id) => $a->discard($id));

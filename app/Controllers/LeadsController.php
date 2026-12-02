@@ -74,6 +74,10 @@ final class LeadsController extends Controller
                     case 'api':
                         $ok = $this->viaApi($id, $daily);
                         break;
+                    case 'encerrar':
+                        $actions->close($id);
+                        $ok = true;
+                        break;
                     case 'descartar':
                         $actions->discard($id);
                         $ok = true;
@@ -101,7 +105,7 @@ final class LeadsController extends Controller
                 $builder->requestMessage($id, $this->defaultWriter());
             }
         }
-        $names = ['fila' => 'na fila de hoje', 'modelo' => 'com mensagem nova pelo modelo', 'api' => 'enviados para a API', 'descartar' => 'descartados'];
+        $names = ['fila' => 'na fila de hoje', 'modelo' => 'com mensagem nova pelo modelo', 'api' => 'enviados para a API', 'descartar' => 'descartados', 'encerrar' => 'encerrados'];
 
         return Response::json([
             'mensagem' => "{$done} lead(s) {$names[$action]}" . ($skipped > 0 ? ", {$skipped} ignorado(s)" : '') . '.',

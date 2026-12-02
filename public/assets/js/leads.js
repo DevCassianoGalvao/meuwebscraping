@@ -54,6 +54,7 @@ document.addEventListener('alpine:init', () => {
     },
     async lote(acao) {
       const avisos = {
+        encerrar: 'Encerrar ' + this.selecionados.length + ' contato(s)? Vão para Perdido e não aparecem mais em follow-ups.',
         descartar: 'Descartar ' + this.selecionados.length + ' lead(s)? Eles não entram mais na fila.',
         api: 'Escrever ' + this.selecionados.length + ' mensagem(ns) pela API? É pago por uso.',
       };

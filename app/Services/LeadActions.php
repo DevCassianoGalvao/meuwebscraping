@@ -200,6 +200,12 @@ final class LeadActions
         return $count;
     }
 
+    /** Encerra o contato: etapa Perdido, sem próximo retorno. Anotações ficam. */
+    public function close(int $id): void
+    {
+        $this->changeStage($id, 'perdido', null, null);
+    }
+
     public function changeStage(int $id, string $stage, ?string $nextDate, ?string $notes): void
     {
         $this->require($id);

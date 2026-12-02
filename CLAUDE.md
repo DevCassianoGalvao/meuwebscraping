@@ -7,7 +7,7 @@ Leia docs/PRD.md antes de qualquer tarefa. Trabalhe uma fase por vez, na ordem d
   vlucas/phpdotenv, mcp/sdk (versão fixada)
 - MySQL 8 (InnoDB, utf8mb4)
 - Front: HTML + Tailwind CSS (CLI standalone; o CSS compilado vai no repositório),
-  Alpine.js, ícones Lucide; Chart.js só no Pipeline
+  Alpine.js, ícones Lucide (sem tela Pipeline nem gráficos: removidos a pedido em 12/2026)
 - Hospedagem compartilhada: nada de processo longo. Trabalho pesado vira job
   na tabela jobs, processado por cron/worker.php em até 45 s por execução.
 

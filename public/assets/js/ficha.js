@@ -1,4 +1,4 @@
-/* Ficha do lead, usada em Hoje, Leads e Pipeline. Cada tela define aplicar(estado) e, se quiser, naFila(id). */
+/* Ficha do lead, usada em Hoje e Leads. Cada tela define aplicar(estado) e, se quiser, naFila(id). */
 (function () {
   const SINAIS = {
     sem_site: 'sem site', site_e_rede_social: 'site é rede social', vendedor_tiktok_sem_site: 'vende no TikTok sem site',
@@ -145,7 +145,7 @@
       }
     },
 
-    /* WhatsApp e "Enviei" fora da fila do dia (Leads e Pipeline). */
+    /* WhatsApp e "Enviei" fora da fila do dia (Leads). */
     async abriuFicha() {
       if (this.ficha.estrategia) await this.salvarMensagens(true);
       this.chamar('/leads/' + this.ficha.id + '/whatsapp', {});

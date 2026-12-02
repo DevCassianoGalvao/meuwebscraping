@@ -1,4 +1,4 @@
-<?php /* Ficha do lead: painel lateral (Hoje, Leads e Pipeline). "ficha" é o lead aberto; a lógica está em ficha.js. */ ?>
+<?php /* Ficha do lead: painel lateral (Hoje e Leads). "ficha" é o lead aberto; a lógica está em ficha.js. */ ?>
 <div x-show="aberta" x-transition.opacity class="overlay" @click="fechar()"></div>
 <aside x-show="aberta" class="drawer" role="dialog" aria-modal="true" aria-label="Ficha do lead"
        x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"

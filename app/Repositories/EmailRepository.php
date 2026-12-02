@@ -112,17 +112,6 @@ final class EmailRepository
         $this->pdo->prepare('UPDATE outreach SET status = ?, erro = ? WHERE id = ?')->execute([$status, mb_substr($error, 0, 500), $outreachId]);
     }
 
-    /** @return list<array<string,mixed>> fila e últimos envios, para a tela de e-mails */
-    public function recent(int $limit = 100): array
-    {
-        return $this->pdo->query(
-            "SELECT o.id, o.company_id, c.nome, o.destino, o.assunto, o.status, o.followup_dia, o.agendado_para, o.enviado_em, o.erro
-             FROM outreach o JOIN companies c ON c.id = o.company_id
-             WHERE o.canal = 'email' AND (o.status = 'fila' OR o.updated_at >= NOW() - INTERVAL 14 DAY)
-             ORDER BY (o.status = 'fila') DESC, o.id DESC LIMIT " . max(1, $limit)
-        )->fetchAll();
-    }
-
     public function queued(int $companyId, ?int $followUpDay): bool
     {
         $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM outreach WHERE company_id = ? AND canal = 'email' AND status = 'fila' AND followup_dia <=> ?");

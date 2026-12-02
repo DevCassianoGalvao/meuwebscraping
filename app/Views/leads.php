@@ -53,6 +53,7 @@
         <button type="button" class="btn btn-primary" :disabled="ocupado" @click="lote('fila')"><i x-icon="'inbox'"></i> Pôr na fila de hoje</button>
         <button type="button" class="btn btn-ghost" :disabled="ocupado" @click="lote('modelo')"><i x-icon="'repeat'"></i> Mensagem pelo modelo</button>
         <button type="button" class="btn btn-ghost" x-show="d.tem_api" :disabled="ocupado" @click="lote('api')"><i x-icon="'sparkles'"></i> Mensagem pela API</button>
+        <button type="button" class="btn btn-ghost" :disabled="ocupado" @click="lote('encerrar')"><i x-icon="'circle-x'"></i> Encerrar contato</button>
         <button type="button" class="btn btn-quiet !text-danger" :disabled="ocupado" @click="lote('descartar')"><i x-icon="'trash-2'"></i> Descartar</button>
         <button type="button" class="btn btn-quiet ml-auto" @click="selecionados = []">Limpar seleção</button>
     </div>
